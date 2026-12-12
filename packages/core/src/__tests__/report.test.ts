@@ -43,6 +43,17 @@ describe('report（#118）', () => {
     expect(md).toContain('- 成功: 2件');
   });
 
+  it('ページ作成後の処理が終わっていないノートは 未完了 として数え、一覧にも出す（dry-run では出さない）', () => {
+    const partial: StateFile = { ...state, notes: { ...state.notes, 'e.md': { status: 'created', pageUrl: 'https://n/e', error: 'リンク解決に失敗' } } };
+    const run = { startedAt: 0, finishedAt: 1_000, apiCalls: 1, before: {} };
+    const md = renderReportMarkdown(buildReport(partial, [], { ...run, dryRun: false }), partial);
+    expect(md).toContain('- 未完了: 1件');
+    expect(md).toContain('o2n resume');
+    expect(md).toContain('- `e.md`: リンク解決に失敗');
+    expect(renderReportMarkdown(buildReport(state, [], { ...run, dryRun: false }), state)).not.toContain('未完了');
+    expect(renderReportMarkdown(buildReport(partial, [], { ...run, dryRun: true }), partial)).not.toContain('未完了');
+  });
+
   it('dry-run のレポートは report.dry-run.md に書き、本番の report.md を上書きしない（#191）', async () => {
     const vault = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'o2n-report-')));
     try {

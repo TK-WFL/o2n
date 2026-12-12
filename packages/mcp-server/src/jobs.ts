@@ -8,6 +8,10 @@ export interface MigrationJob {
   total: number;
   currentPath: string;
   error?: string;
+  /** 本実行が最後まで走ったが、失敗または未完了のノートが残ったときだけ付ける（status は done のまま） */
+  failed?: number;
+  incomplete?: number;
+  warning?: string;
   startedAt: number;
   finishedAt?: number;
 }

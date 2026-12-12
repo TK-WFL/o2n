@@ -60,6 +60,81 @@ describe('migrateCommand dry-run（#110）', () => {
   });
 });
 
+describe('migrateCommand の終了コード', () => {
+  /** 本実行の準備。responder が Response を返さなかったリクエストには、新しいページの成功応答を返す */
+  async function setUpRealRun(responder: (pathname: string, init: RequestInit, postCount: number) => Response | undefined): Promise<{ planPath: string; logs: string[]; errors: string[] }> {
+    const { buildPlan, scanVault } = await import('@tk_wfl/o2n-core');
+    const plan = buildPlan(await scanVault(vaultPath), { parentPageId: 'root-page' });
+    const planPath = path.join(testRoot, 'plan.json');
+    await fs.writeFile(planPath, JSON.stringify(plan));
+    const homePath = path.join(testRoot, 'home');
+    await fs.mkdir(homePath, { mode: 0o700 });
+    vi.spyOn(os, 'homedir').mockReturnValue(homePath);
+    vi.stubEnv('NOTION_TOKEN', 'ntn_test');
+    vi.stubEnv('O2N_REQUESTS_PER_SECOND', '10');
+    let pageCount = 0;
+    let postCount = 0;
+    vi.stubGlobal('fetch', (async (input: Parameters<typeof fetch>[0], init: RequestInit = {}) => {
+      const pathname = new URL(String(input)).pathname;
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (pathname.endsWith('/users/me')) return json({ id: 'bot-1', bot: { workspace_name: 'ws' } });
+      if (init.method === 'POST') postCount += 1;
+      const custom = responder(pathname, init, postCount);
+      if (custom) return custom;
+      pageCount += 1;
+      return json({ id: `page-${pageCount}`, url: `https://www.notion.so/page-${pageCount}`, results: [], has_more: false });
+    }) as typeof fetch);
+    const logs: string[] = [];
+    const errors: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...a) => { logs.push(a.join(' ')); });
+    (console.error as unknown as { mockImplementation: (f: (...a: unknown[]) => void) => void }).mockImplementation((...a) => errors.push(a.join(' ')));
+    return { planPath, logs, errors };
+  }
+  const notionError = () => new Response(JSON.stringify({ code: 'validation_error', message: 'boom' }), { status: 400, headers: { 'content-type': 'application/json' } });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('リンク解決に失敗したノートが残れば 未完了 として数え、resume を案内して終了コード 1', async () => {
+    await fs.writeFile(path.join(vaultPath, 'Note.md'), '# Note\n\n[[Other]]\n');
+    await fs.writeFile(path.join(vaultPath, 'Other.md'), '# Other\n');
+    // ページ作成は成功し、リンクを書き換える PATCH だけが失敗する Notion
+    const { planPath, logs, errors } = await setUpRealRun((_pathname, init) => (init.method === 'PATCH' ? notionError() : undefined));
+
+    const exitCode = await migrateCommand(vaultPath, { plan: planPath, quiet: true });
+
+    expect(logs.join('\n')).toContain('失敗: 0件 / 未完了: 1件');
+    expect(errors.join('\n')).toContain('o2n resume');
+    expect(exitCode).toBe(1);
+    expect(await fs.readFile(path.join(vaultPath, '.o2n', 'report.md'), 'utf-8')).toContain('- 未完了: 1件');
+  });
+
+  it('フォルダを作れず未着手のまま残ったノートも 未完了 として数え、終了コード 1', async () => {
+    await fs.mkdir(path.join(vaultPath, 'Sub'));
+    await fs.writeFile(path.join(vaultPath, 'Sub', 'Inner.md'), '# Inner\n');
+    // 最初の POST（フォルダのページ作成）だけが失敗する Notion
+    const { planPath, logs, errors } = await setUpRealRun((_pathname, init, postCount) => (init.method === 'POST' && postCount === 1 ? notionError() : undefined));
+
+    const exitCode = await migrateCommand(vaultPath, { plan: planPath, quiet: true });
+
+    expect(logs.join('\n')).toContain('成功: 1件 / 失敗: 0件 / 未完了: 1件');
+    expect(errors.join('\n')).toContain('o2n resume');
+    expect(exitCode).toBe(1);
+  });
+
+  it('すべて終われば 未完了 は出さず終了コード 0', async () => {
+    const { planPath, logs } = await setUpRealRun(() => undefined);
+
+    const exitCode = await migrateCommand(vaultPath, { plan: planPath, quiet: true });
+
+    expect(logs.join('\n')).toContain('成功: 1件 / 失敗: 0件');
+    expect(logs.join('\n')).not.toContain('未完了');
+    expect(exitCode).toBe(0);
+  });
+});
+
 describe('migrateCommand --plan 省略（#116）', () => {
   it('plan.json が無ければ plan コマンドの案内付きで終了コード 2', async () => {
     const errors: string[] = [];

@@ -52,7 +52,7 @@ export async function verifyCommand(vaultPath: string, opts: VerifyCommandOption
     }
     console.log(safeJson({ ...summary, stateSignatureChecked: signatureChecked, deep }));
     const deepCount = (deep as { issues?: unknown[] } | undefined)?.issues?.length ?? 0;
-    return c.failed > 0 || summary.untracked.length > 0 || deepCount > 0 ? 1 : 0;
+    return c.failed > 0 || summary.untracked.length > 0 || summary.incomplete.length > 0 || deepCount > 0 ? 1 : 0;
   }
 
   console.log(`vaultノート数: ${summary.vaultNoteCount}`);
@@ -63,6 +63,12 @@ export async function verifyCommand(vaultPath: string, opts: VerifyCommandOption
     console.log(`\n未着手のノート (${summary.untracked.length}件):`);
     for (const n of summary.untracked.slice(0, 20)) console.log(`  - ${safeLine(n)}`);
     if (summary.untracked.length > 20) console.log(`  ...他${summary.untracked.length - 20}件`);
+  }
+
+  if (summary.incomplete.length > 0) {
+    console.log(`\n未完了のノート (${summary.incomplete.length}件。ページは作成済みですが、リンクの解決などが終わっていません。\`o2n resume\` で続きから再開できます):`);
+    for (const n of summary.incomplete.slice(0, 20)) console.log(`  - ${safeLine(n)}`);
+    if (summary.incomplete.length > 20) console.log(`  ...他${summary.incomplete.length - 20}件`);
   }
 
   if (summary.orphaned.length > 0) {
@@ -87,5 +93,5 @@ export async function verifyCommand(vaultPath: string, opts: VerifyCommandOption
     deepIssues = result.issues.length;
   }
 
-  return c.failed > 0 || summary.untracked.length > 0 || deepIssues > 0 ? 1 : 0;
+  return c.failed > 0 || summary.untracked.length > 0 || summary.incomplete.length > 0 || deepIssues > 0 ? 1 : 0;
 }
