@@ -121,7 +121,7 @@ async function prepareArtifact(packageInfo, manifest, destination) {
   assertSafeArchive(generatedPath, pack.files.map(({ path }) => path));
   await rename(generatedPath, artifactPath);
   const digest = createHash("sha256").update(await readFile(artifactPath)).digest("hex");
-  return `${digest}  ${packageInfo.artifact}`;
+  return { checksum: `${digest}  ${packageInfo.artifact}`, integrity: pack.integrity };
 }
 
 async function prepareOutput(argument) {
@@ -149,15 +149,32 @@ async function assertArtifactSet(destination) {
   }
 }
 
-function assertNotPublished(name, version) {
-  const result = runNpm(["view", `${name}@${version}`, "version", "--json"]);
+/**
+ * npm に同じバージョンが無いこと、または今回の tarball と中身が同一であることを確かめる。
+ * 途中まで公開して失敗したリリース（core だけ公開済み等）を同じバージョンでやり直せるよう、
+ * integrity が一致する公開済みパッケージは許可する（publish 側でも同じ照合をして公開を飛ばす）。
+ * 中身が違う同一バージョンは従来どおりエラーにする
+ */
+function assertPublishable(name, version, integrity) {
+  const result = runNpm(["view", `${name}@${version}`, "dist.integrity", "--json"]);
   const output = `${result.stdout}\n${result.stderr}`;
-  if (result.status === 0) {
-    throw new Error(`${name}@${version} already exists on npm`);
-  }
-  if (!output.includes("E404")) {
+  if (result.status !== 0) {
+    if (output.includes("E404")) return;
     throw new Error(`Could not safely check ${name}@${version}:\n${output}`);
   }
+  let published;
+  try {
+    published = JSON.parse(result.stdout);
+  } catch {
+    published = undefined;
+  }
+  if (typeof published !== "string" || published === "") {
+    throw new Error(`Could not safely check ${name}@${version}:\n${output}`);
+  }
+  if (typeof integrity !== "string" || !integrity.startsWith("sha512-") || published !== integrity) {
+    throw new Error(`${name}@${version} already exists on npm with different contents`);
+  }
+  console.log(`${name}@${version} is already on npm with identical contents; publishing will skip it`);
 }
 
 const expectedVersion = process.argv[2];
@@ -185,12 +202,15 @@ for (const packageInfo of PACKAGES) {
   ) {
     throw new Error(`${packageInfo.name} must depend on @tk_wfl/o2n-core@^${expectedVersion}`);
   }
+  let integrity;
   if (packDirectory) {
-    checksums.push(await prepareArtifact(packageInfo, manifest, packDirectory));
+    const artifact = await prepareArtifact(packageInfo, manifest, packDirectory);
+    checksums.push(artifact.checksum);
+    integrity = artifact.integrity;
   } else {
-    inspectPack(packageInfo, manifest);
+    integrity = inspectPack(packageInfo, manifest).integrity;
   }
-  if (checkRegistry) assertNotPublished(packageInfo.name, expectedVersion);
+  if (checkRegistry) assertPublishable(packageInfo.name, expectedVersion, integrity);
 }
 
 if (packDirectory) {

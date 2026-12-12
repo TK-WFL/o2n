@@ -102,12 +102,38 @@ jobs:
           echo "Verified Actions artifact digest: $EXPECTED_ARTIFACT_DIGEST"
         env:
           EXPECTED_ARTIFACT_DIGEST: ${{ needs.verify.outputs.artifact-digest }}
+      # 途中で失敗したリリースを同じバージョンでやり直せるよう、npm に同じ中身（integrity 一致）で
+      # 公開済みのパッケージは飛ばす。中身が違う同一バージョンがあれば失敗させる（#300）
+      - name: Define publish helper
+        run: |
+          cat > "$RUNNER_TEMP/publish-once.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          name="$1"; file="$2"
+          local_integrity="sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w0)"
+          if published="$(npm view "$name@$RELEASE_VERSION" dist.integrity 2>"$RUNNER_TEMP/npm-view.err")"; then
+            if [ "$published" = "$local_integrity" ]; then
+              echo "$name@$RELEASE_VERSION is already on npm with identical contents; skipping"
+              exit 0
+            fi
+            echo "$name@$RELEASE_VERSION already exists on npm with different contents" >&2
+            exit 1
+          fi
+          if ! grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+            cat "$RUNNER_TEMP/npm-view.err" >&2
+            echo "Could not safely check $name@$RELEASE_VERSION" >&2
+            exit 1
+          fi
+          npm publish "$file" --access public --provenance --ignore-scripts
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/publish-once.sh"
       - name: Publish core with provenance
-        run: npm publish "$RUNNER_TEMP/npm-release/o2n-core.tgz" --access public --provenance --ignore-scripts
+        run: '"$RUNNER_TEMP/publish-once.sh" @tk_wfl/o2n-core "$RUNNER_TEMP/npm-release/o2n-core.tgz"'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
       # coreの公開自体は成功しても、npmレジストリ側の反映には数分かかることがある。
-      # 待機が短いとここで失敗し、cli/mcp-serverだけ未公開の部分公開状態になり、
-      # verify-release.mjsのassertNotPublishedにより同一バージョンでの再実行もできなくなる
-      # （v0.2.12で実際に発生）。最大5分まで待つ。
+      # 待機が短いとここで失敗し、cli/mcp-serverだけ未公開の部分公開状態になる
+      # （v0.2.12で実際に発生）。最大5分まで待つ。それでも失敗した場合は同じバージョンで再実行できる。
       - name: Confirm core is available from npm
         run: |
           for attempt in $(seq 1 20); do
@@ -123,8 +149,10 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
       - name: Publish core consumers with provenance
         run: |
-          npm publish "$RUNNER_TEMP/npm-release/o2n-cli.tgz" --access public --provenance --ignore-scripts
-          npm publish "$RUNNER_TEMP/npm-release/o2n-mcp-server.tgz" --access public --provenance --ignore-scripts
+          "$RUNNER_TEMP/publish-once.sh" @tk_wfl/o2n-cli "$RUNNER_TEMP/npm-release/o2n-cli.tgz"
+          "$RUNNER_TEMP/publish-once.sh" @tk_wfl/o2n-mcp-server "$RUNNER_TEMP/npm-release/o2n-mcp-server.tgz"
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
 
   # 公開成功後に GitHub Release をドラフトで作る（タグ v<version>、リリースノートは前回タグ以降の
   # PR タイトルから自動生成）。ドラフトなので内容を確認して "Publish release" するまで公開されない。
