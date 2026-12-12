@@ -728,10 +728,14 @@ const MD_DEST = String.raw`\((?:<([^<>\n]+)>|((?:[^()\s<]|\([^()\s<]*\))+))(?:[ 
 export const MD_IMAGE_RE = new RegExp(String.raw`!\[([^[\]]*)\]` + MD_DEST, 'g');
 export const MD_LINK_RE = new RegExp(String.raw`\[([^[\]]+)\]` + MD_DEST, 'g');
 
-/** Markdown 形式の相対パスを、ノートのフォルダ基準 → ファイル名 の順で解決する */
+/**
+ * Markdown 形式の相対パスを、書かれたパス → ノートのフォルダ基準 → ファイル名 の順で解決する。
+ * 書かれたパスを先に渡すのは、vault ルートからのパス（`B/img.png`）をノートのフォルダに連結すると
+ * 実在しないパスになり、同名の別ファイルへファイル名だけで解決されてしまうため
+ */
 function resolveRelativeAttachment(ctx: ConverterContext, target: string): string | null {
   const relative = path.posix.normalize(path.posix.join(path.posix.dirname(ctx.sourcePath), target));
-  return ctx.resolveAttachment(relative) ?? ctx.resolveAttachment(target) ?? ctx.resolveAttachment(path.posix.basename(target));
+  return ctx.resolveAttachment(target) ?? ctx.resolveAttachment(relative) ?? ctx.resolveAttachment(path.posix.basename(target));
 }
 
 function safeDecode(s: string): string {
