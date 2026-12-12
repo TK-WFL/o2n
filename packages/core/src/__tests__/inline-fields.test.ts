@@ -28,6 +28,10 @@ describe('parseInlineFields（#146）', () => {
     expect(parseInlineFields('```\nx:: 1\n```\n`y:: 2`\n普通の文\n[[link]]:: z\n:: noKey')).toEqual({});
   });
 
+  it('リスト項目の中の字下げされたコードブロック内も無視する', () => {
+    expect(parseInlineFields('- 手順\n\t```\n\tx:: 1\n\t```\n- 次\n    ```\n    y:: 2\n    ```\nz:: 3')).toEqual({ z: 3 });
+  });
+
   it('大量の入力でも短時間で終える', () => {
     const started = Date.now();
     parseInlineFields(('[a' + '(b:: '.repeat(2000) + '\n').repeat(50) + ':'.repeat(100_000));

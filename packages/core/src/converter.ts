@@ -133,26 +133,56 @@ interface Segment {
   lang?: string;
 }
 
-/** 行頭の fenced code block 開始/終了（``` または ~~~）。`>` で始まる引用/callout 内の fence は対象外 */
-const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})([^\n`]*)$/;
+/**
+ * fenced code block の開始行（``` または ~~~）。`>` で始まる引用/callout 内の fence は対象外。
+ * リスト項目の中のコードブロックは、項目の字下げ（タブや 4 スペース以上）の後ろや、
+ * リスト記号と同じ行（`- ```bash`）に現れるので、字下げとリスト記号を読み飛ばす
+ */
+const FENCE_OPEN_RE = /^([ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*)(`{3,}|~{3,})([^\n`]*)$/;
+/** 終了行は字下げとフェンスだけ（リスト記号や info 文字列が付く行は終了にならない） */
+const FENCE_CLOSE_RE = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/;
+const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]/;
+
+/** 行頭部分の表示幅（タブは 4 桁ごとのタブ位置まで進める） */
+function columnWidth(prefix: string): number {
+  let col = 0;
+  for (const ch of prefix) col = ch === '\t' ? col + 4 - (col % 4) : col + 1;
+  return col;
+}
 
 /**
  * fenced code block の範囲を [開始行, 終了行] で返す（終了フェンスが無ければ文末まで）。
  * `> ```` のように引用/callout 内にあるものは含めない（callout 変換側で扱う、#104）。
+ *
+ * 4 桁以上字下げされた fence は、リスト項目の続き（直前までにリスト項目があり、字下げの無い行で
+ * 途切れていない）にあるときだけ fence として扱う。以前は 3 スペースまでしか認めていなかったため、
+ * リスト項目の中のコードブロックがコードとして扱われず、中の `[[ ]]` や `%%` `==` が変換・削除されていた。
+ * リストの外で 4 桁以上字下げされた ``` は、字下げによるコードブロックの中身なので従来通り fence にしない
  */
 export function findFenceRanges(lines: string[]): Array<{ start: number; end: number; lang: string }> {
   const ranges: Array<{ start: number; end: number; lang: string }> = [];
-  let open: { start: number; marker: string; lang: string } | null = null;
+  let open: { start: number; marker: string; lang: string; maxCloseCol: number } | null = null;
+  let inList = false;
   for (let i = 0; i < lines.length; i += 1) {
-    const m = FENCE_LINE_RE.exec(lines[i]!);
-    if (!m) continue;
-    const marker = m[1]!;
-    if (!open) {
-      open = { start: i, marker, lang: (m[2] ?? '').trim() };
-    } else if (marker[0] === open.marker[0] && marker.length >= open.marker.length && (m[2] ?? '').trim() === '') {
-      ranges.push({ start: open.start, end: i, lang: open.lang });
-      open = null;
+    const line = lines[i]!;
+    if (open) {
+      // 終了は同じ記号で同じ長さ以上。開始位置より 4 桁以上深い行は、コードの中身に書かれた fence とみなす
+      const c = FENCE_CLOSE_RE.exec(line);
+      if (c && c[2]![0] === open.marker[0] && c[2]!.length >= open.marker.length && columnWidth(c[1]!) <= open.maxCloseCol) {
+        ranges.push({ start: open.start, end: i, lang: open.lang });
+        open = null;
+      }
+      continue;
     }
+    if (LIST_ITEM_RE.test(line)) inList = true;
+    else if (line !== '' && line[0] !== ' ' && line[0] !== '\t') inList = false;
+    const m = FENCE_OPEN_RE.exec(line);
+    if (!m) continue;
+    const prefix = m[1]!;
+    const hasListMarker = prefix.trim() !== '';
+    const col = columnWidth(prefix);
+    if (!hasListMarker && col > 3 && !inList) continue;
+    open = { start: i, marker: m[2]!, lang: (m[3] ?? '').trim(), maxCloseCol: !hasListMarker && col <= 3 ? 3 : col + 3 };
   }
   if (open) ranges.push({ start: open.start, end: lines.length - 1, lang: open.lang });
   return ranges;
