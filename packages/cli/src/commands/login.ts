@@ -94,7 +94,8 @@ function disabledLoginMessage(): string {
   ].join('\n');
 }
 
-function startLocalCallbackServer(expectedState: string): Promise<LocalCallbackServer> {
+/** テスト用に export している。CLI の外から使うものではない */
+export function startLocalCallbackServer(expectedState: string, timeoutMs = TIMEOUT_MS): Promise<LocalCallbackServer> {
   let settled = false;
   let timeout: NodeJS.Timeout;
   let rejectCallback: (reason?: unknown) => void;
@@ -116,11 +117,8 @@ function startLocalCallbackServer(expectedState: string): Promise<LocalCallbackS
       if (state !== expectedState) {
         res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end('<h1>o2n login failed</h1><p>state mismatch</p>');
-        if (!settled) {
-          settled = true;
-          clearTimeout(timeout);
-          rejectCallback(new Error('state mismatch'));
-        }
+        // state を知らない相手からのリクエストでは待機を終わらせない。ここで失敗にすると、
+        // このポートに届いた無関係なリクエスト 1 つで、進行中のログインを誰でも中断できてしまう
         return;
       }
 
@@ -159,8 +157,11 @@ function startLocalCallbackServer(expectedState: string): Promise<LocalCallbackS
           settled = true;
           callbackReject(new Error('OAuth callback timed out'));
         }
-      }, TIMEOUT_MS);
+      }, timeoutMs);
     });
+    // 呼び出し側が await する前（セッション登録の通信中など）に失敗が確定しても、
+    // 未処理の Promise 拒否としてプロセスごと落ちないようにする。await した側には失敗が伝わる
+    waitForCallback.catch(() => undefined);
 
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
