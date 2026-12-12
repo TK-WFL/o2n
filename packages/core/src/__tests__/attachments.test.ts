@@ -17,6 +17,9 @@ describe('添付の種別判定（#145）', () => {
     for (const e of ['md', 'canvas', 'base', '']) expect(isFileExtension(e)).toBe(false);
     expect(mimeTypeFor('a.xlsx')).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     expect(mimeTypeFor('a.unknownext')).toBe('application/octet-stream');
+    // Object.prototype と同名の拡張子も未知の拡張子として扱う
+    expect(mimeTypeFor('a.constructor')).toBe('application/octet-stream');
+    expect(mimeTypeFor('a.toString')).toBe('application/octet-stream');
     expect(attachmentBlockType('avif')).toBe('image');
     expect(attachmentBlockType('ogv')).toBe('video');
     expect(attachmentBlockType('docx')).toBe('file');

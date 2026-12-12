@@ -188,3 +188,16 @@ describe('データベースのタイトル列', () => {
     expect(properties).toEqual({ Name: { title: [{ text: { content: 'ファイル名' } }] } });
   });
 });
+
+describe('Object.prototype と同名の frontmatter キー', () => {
+  it('constructor / __proto__ というキーを持たないノートに値を入れず、持つノートの値は送る', () => {
+    const mappings = [mapping('constructor', 'rich_text'), mapping('__proto__', 'rich_text'), mapping('toString', 'number')];
+    expect(Object.keys(buildRowProperties({ other: 1 }, mappings, 't').properties)).toEqual(['Name']);
+    const own = JSON.parse('{"constructor":"c","__proto__":"p","toString":3}') as Record<string, unknown>;
+    const { properties } = buildRowProperties(own, mappings, 't');
+    expect(JSON.parse(JSON.stringify(properties))).toEqual(
+      JSON.parse('{"constructor":{"rich_text":[{"text":{"content":"c"}}]},"__proto__":{"rich_text":[{"text":{"content":"p"}}]},"toString":{"number":3},"Name":{"title":[{"text":{"content":"t"}}]}}'),
+    );
+    expect(Object.keys(properties).sort()).toEqual(['Name', '__proto__', 'constructor', 'toString']);
+  });
+});

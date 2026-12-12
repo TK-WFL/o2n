@@ -40,7 +40,8 @@ export function parseInlineFields(content: string): Record<string, unknown> {
     add(body.slice(0, sep), body.slice(sep + 2));
   }
 
-  const out: Record<string, unknown> = {};
+  // キーは本文由来なので、`__proto__` 等の名前でも通常のキーとして持てるようプロトタイプ無しにする
+  const out = Object.create(null) as Record<string, unknown>;
   for (const [k, values] of raw) {
     const coerced = values.map(coerce);
     out[k] = coerced.length === 1 ? coerced[0] : coerced;

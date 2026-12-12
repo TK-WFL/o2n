@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigration } from '../migrator.js';
+import { parseMigrationPlan } from '../schemas.js';
+import { StateStore } from '../state.js';
 import { createMockServer, setupMigration } from './helpers/mock-notion.js';
 
 let tmpDir: string;
@@ -90,5 +92,38 @@ describe('フォルダの作成に失敗したとき', () => {
     expect(second.state.getNote('Projects/Alpha/a.md')?.status).toBe('done');
     // ルート直下への作成は増えていない（Projects ページ自身を除く）
     expect(parentsOf().filter((id) => id === 'root-page').length).toBe(2);
+  });
+});
+
+describe('Object.prototype と同名のフォルダ', () => {
+  it('constructor / __proto__ というフォルダがある vault を scan → plan → dry-run → 移行 → resume できる', async () => {
+    for (const d of ['constructor', '__proto__']) await fs.mkdir(path.join(tmpDir, d), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'constructor', 'c.md'), '---\nkind: x\nconstructor: 1\n---\n# c');
+    for (const n of ['p1', 'p2']) await fs.writeFile(path.join(tmpDir, '__proto__', `${n}.md`), `---\nkind: y\nstatus: open\nrank: 1\n---\n# ${n}`);
+    const mock = createMockServer();
+    const first = await setupMigration(tmpDir, mock.fetchImpl);
+    expect(first.plan.folders.find((f) => f.folderPath === '__proto__')?.mode).toBe('database');
+    // plan.json に書いて読み直しても、__proto__ フォルダのプロパティ対応が残る
+    const plan = parseMigrationPlan(JSON.parse(JSON.stringify(first.plan)));
+    expect(plan.frontmatterMappings['__proto__']?.map((m) => m.key).sort()).toEqual(['kind', 'rank', 'status']);
+    expect(plan.frontmatterMappings['constructor']).toBeUndefined();
+
+    const dryState = await StateStore.load(tmpDir, 'root-page', { readOnly: true });
+    await runMigration({ vaultPath: tmpDir, plan, inventory: first.inventory, api: first.api, state: dryState, dryRun: true });
+
+    await runMigration({ vaultPath: tmpDir, plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
+    const db = mock.calls.find((c) => c.method === 'POST' && c.path === '/databases');
+    expect(Object.keys((db?.body as { initial_data_source: { properties: object } }).initial_data_source.properties).sort()).toEqual(['Name', 'kind', 'rank', 'status']);
+    expect(first.state.getFolder('__proto__')?.kind).toBe('database');
+    expect(first.state.getFolder('constructor')?.kind).toBe('page');
+    expect(first.state.getFolder('toString')).toBeUndefined();
+
+    // state.json を読み直しても __proto__ フォルダの記録が残り、resume で何も作り直さない
+    const creates = () => mock.calls.filter((c) => c.method === 'POST' && (c.path === '/pages' || c.path === '/databases')).length;
+    const before = creates();
+    const second = await setupMigration(tmpDir, mock.fetchImpl);
+    expect(second.state.getFolder('__proto__')?.notionId).toBe(first.state.getFolder('__proto__')?.notionId);
+    await runMigration({ vaultPath: tmpDir, plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
+    expect(creates()).toBe(before);
   });
 });

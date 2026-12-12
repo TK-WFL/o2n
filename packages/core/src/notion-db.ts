@@ -45,7 +45,8 @@ export async function createDatabaseForFolder(
   folderTitle: string,
   mappings: FrontmatterMapping[],
 ): Promise<{ databaseId: string; dataSourceId: string }> {
-  const properties: Record<string, unknown> = {};
+  // プロパティ名は frontmatter のキー由来なので、プロトタイプの無いオブジェクトに集める
+  const properties = Object.create(null) as Record<string, unknown>;
   for (const m of mappings) {
     properties[m.key] = propertySchema(m.notionPropertyType);
   }
@@ -90,12 +91,13 @@ export function buildRowProperties(
   mappings: FrontmatterMapping[],
   fallbackTitle: string,
 ): RowProperties {
-  const properties: Record<string, unknown> = {};
+  const properties = Object.create(null) as Record<string, unknown>;
   const issues: RowPropertyIssue[] = [];
   const titleKey = titlePropertyKey(mappings);
 
   for (const m of mappings) {
-    const value = frontmatter[m.key];
+    // そのノートが持つキーだけを見る（`constructor` 等のキーを持たないノートで Object.prototype の値を拾わない）
+    const value = Object.hasOwn(frontmatter, m.key) ? frontmatter[m.key] : undefined;
     if (value === undefined || value === null) continue;
     const rendered = renderPropertyValue(m.notionPropertyType, value);
     if (rendered.issue) issues.push({ key: m.key, message: rendered.issue });

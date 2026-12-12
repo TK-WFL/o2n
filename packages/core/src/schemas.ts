@@ -12,12 +12,37 @@ const frontmatterMappingSchema = z.object({
   notionPropertyType: z.enum(['title', 'rich_text', 'number', 'checkbox', 'date', 'multi_select', 'url']),
 });
 
+const PROTO_KEY = '__proto__';
+/** 読み込みの間だけ `__proto__` の代わりに使うキー（パスには現れない NUL 文字で始める） */
+const PROTO_STAND_IN = '\u0000__proto__';
+
+/**
+ * vault 由来の名前（フォルダのパス、ノートのパス）をキーにするレコード。
+ * z.record は `__proto__` というキーを読み飛ばし、結果も通常のオブジェクトなので、`__proto__` という
+ * フォルダの記録が読み込みのたびに消え、`constructor` 等のキーを引くと Object.prototype の値が返る。
+ * ここでは `__proto__` を別名にして z.record に通してから元に戻し、プロトタイプの無いオブジェクトとして返す
+ */
+function vaultRecord<V extends z.ZodType>(value: V) {
+  return z
+    .preprocess((raw) => {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || !Object.hasOwn(raw, PROTO_KEY)) return raw;
+      const renamed: Record<string, unknown> = {};
+      for (const [key, v] of Object.entries(raw)) renamed[key === PROTO_KEY ? PROTO_STAND_IN : key] = v;
+      return renamed;
+    }, z.record(z.string(), value))
+    .transform((record) => {
+      const out = Object.create(null) as Record<string, z.output<V>>;
+      for (const [key, v] of Object.entries(record)) out[key === PROTO_STAND_IN ? PROTO_KEY : key] = v as z.output<V>;
+      return out;
+    });
+}
+
 export const migrationPlanSchema = z.object({
   version: z.literal(1),
   vaultPath: z.string(),
   parentPageId: z.string(),
   folders: z.array(folderPlanSchema),
-  frontmatterMappings: z.record(z.string(), z.array(frontmatterMappingSchema)),
+  frontmatterMappings: vaultRecord(z.array(frontmatterMappingSchema)),
   skipList: z.array(z.string()),
   embedMode: z.enum(['link', 'inline']).optional(),
   linkStyle: z.enum(['mention', 'link']).optional(),
@@ -56,9 +81,9 @@ export const stateFileSchema = z.object({
   notionWorkspaceId: z.string().optional(),
   notionBotId: z.string().optional(),
   signature: z.string().optional(),
-  notes: z.record(z.string(), noteStateSchema),
-  files: z.record(z.string(), fileStateSchema),
-  folders: z.record(z.string(), folderStateSchema).default({}),
+  notes: vaultRecord(noteStateSchema),
+  files: vaultRecord(fileStateSchema),
+  folders: vaultRecord(folderStateSchema).default(() => Object.create(null) as Record<string, z.output<typeof folderStateSchema>>),
 }) satisfies z.ZodType<StateFile>;
 
 export function parseMigrationPlan(raw: unknown): MigrationPlan {

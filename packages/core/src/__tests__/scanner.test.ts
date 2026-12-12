@@ -477,3 +477,27 @@ describe('フォルダ付きリンクの解決', () => {
     }
   });
 });
+
+describe('Object.prototype と同名のフォルダ・キー・拡張子', () => {
+  it('constructor / __proto__ / toString という名前のフォルダや frontmatter キーがあってもスキャンできる', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'o2n-scan-proto-'));
+    try {
+      for (const d of ['constructor', '__proto__', 'js/toString']) await fs.mkdir(path.join(dir, d), { recursive: true });
+      await fs.writeFile(path.join(dir, 'constructor', 'a.md'), '---\nconstructor: 1\ntoString: x\n---\na');
+      await fs.writeFile(path.join(dir, '__proto__', 'b.md'), '---\nconstructor: 2\n---\nb');
+      await fs.writeFile(path.join(dir, 'js', 'toString', 'c.md'), 'c');
+      await fs.writeFile(path.join(dir, 'memo.constructor'), 'x');
+      const inv = await scanVault(dir);
+      expect(Object.keys(inv.folderTree).sort()).toEqual(['', '__proto__', 'constructor', 'js', 'js/toString']);
+      expect(inv.folderTree['constructor']).toEqual(['constructor/a.md']);
+      expect(inv.folderTree['__proto__']).toEqual(['__proto__/b.md']);
+      expect(inv.folderTree['toString']).toBeUndefined();
+      expect({ ...inv.frontmatterKeyStats }).toEqual({ constructor: 2, toString: 1 });
+      expect(inv.skipped).toEqual([]);
+      // JSON にしてもフォルダが欠けない
+      expect(Object.keys(JSON.parse(JSON.stringify(inv.folderTree)) as object).sort()).toEqual(Object.keys(inv.folderTree).sort());
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
