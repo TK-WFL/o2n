@@ -18,6 +18,7 @@ import {
   reportFileName,
   buildReport,
   readVaultStateFile,
+  isEntryReplacedError,
   assertObsidianVault,
   NotAnObsidianVaultError,
   VaultNotAllowedError,
@@ -445,6 +446,9 @@ server.tool(
   },
 );
 
+/** migration_status が、実行中ジョブの書き換えと重なった state.json を読み直す回数 */
+const STATUS_READ_RETRIES = 2;
+
 server.tool(
   'migration_status',
   '進行中/完了した移行の進捗（done / failed / pending件数、現在のパス）を返す。job.status が done でも job.warning があれば、失敗または未完了のノートが残っている。',
@@ -454,18 +458,30 @@ server.tool(
     if (guard.error) return guard.error;
     const resolved = guard.vaultPath;
     const job = await loadJob(resolved);
-    let stateSummary: Record<string, number> = {};
-    try {
-      const raw = await readVaultStateFile(resolved, 'state.json');
-      const state: StateFile = parseStateFile(JSON.parse(raw));
-      stateSummary = Object.values(state.notes).reduce<Record<string, number>>((acc, n) => {
-        acc[n.status] = (acc[n.status] ?? 0) + 1;
-        return acc;
-      }, {});
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    let stateSummary: Record<string, number> | undefined = {};
+    // 実行中のジョブは state.json を rename で置き換え続ける。読み取りがそれと重なると「読み取り中に置き換えられた」
+    // として拒否されるが、書き手はこのサーバー自身なので、実行中に限って少し待って読み直す。
+    // それでも読めなければ件数を省き、進捗だけ返す（実行中でなければ今までどおりエラーにする）
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const raw = await readVaultStateFile(resolved, 'state.json');
+        const state: StateFile = parseStateFile(JSON.parse(raw));
+        stateSummary = Object.values(state.notes).reduce<Record<string, number>>((acc, n) => {
+          acc[n.status] = (acc[n.status] ?? 0) + 1;
+          return acc;
+        }, {});
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') break;
+        if (job?.status !== 'running' || !isEntryReplacedError(error)) throw error;
+        if (attempt >= STATUS_READ_RETRIES) {
+          stateSummary = undefined;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
     }
-    return text(JSON.stringify({ job: job ?? { status: 'not_started' }, noteStatusCounts: stateSummary }, null, 2));
+    return text(JSON.stringify({ job: job ?? { status: 'not_started' }, ...(stateSummary ? { noteStatusCounts: stateSummary } : {}) }, null, 2));
   },
 );
 
