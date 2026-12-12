@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -132,6 +133,42 @@ describe('verify 用の state 読み込み（#251）', () => {
     const { state, signatureChecked } = await loadStateForVerify(vault);
     expect(signatureChecked).toBe(true);
     expect(state.notes['Note.md']?.pageId).toBe('page-123');
+  });
+
+  it('キーをスキーマと違う順で書いた state も、読み直して署名が合う', async () => {
+    const store = await StateStore.load(vault, 'root-page');
+    // 実行中の更新では、スキーマの並びと違う順でキーが付くことがある
+    await store.setNote('Note.md', {
+      status: 'done',
+      pageId: 'page-123',
+      deferredLinks: [{ targetPath: 'B.md', text: '[[B]]', displayText: 'B' }],
+      attachedPlaceholders: ['p-0'],
+      error: undefined,
+    });
+    await store.flush();
+
+    const { signatureChecked } = await loadStateForVerify(vault);
+    expect(signatureChecked).toBe(true);
+    const again = await StateStore.load(vault, 'root-page', { allowUnsignedState: false });
+    expect(again.getNote('Note.md')?.attachedPlaceholders).toEqual(['p-0']);
+  });
+
+  it('旧バージョンがキー順のまま署名した state も読め、次の書き込みで正規形の署名になる', async () => {
+    await migrateOnce();
+    const key = (await fs.readFile(path.join(home, '.o2n', 'state-signing-key'), 'utf-8')).trim();
+    const file = JSON.parse(await fs.readFile(statePath(vault), 'utf-8'));
+    delete file.signature;
+    file.notes['Note.md'] = { status: 'done', pageId: 'page-123', deferredLinks: [], attachedPlaceholders: ['p-0'] };
+    const legacySignature = 'hmac-sha256:' + createHmac('sha256', key).update(JSON.stringify(file)).digest('hex');
+    await atomicWriteVaultStateFile(vault, 'state.json', JSON.stringify({ ...file, signature: legacySignature }, null, 2));
+
+    expect((await loadStateForVerify(vault)).signatureChecked).toBe(true);
+    const store = await StateStore.load(vault, 'root-page', { allowUnsignedState: false });
+    await store.setNote('Other.md', { status: 'done', pageId: 'page-456' });
+    await store.flush();
+    const rewritten = JSON.parse(await fs.readFile(statePath(vault), 'utf-8'));
+    expect(rewritten.signature).not.toBe(legacySignature);
+    expect((await loadStateForVerify(vault)).signatureChecked).toBe(true);
   });
 
   it('署名後に書き換えられた state は使わない', async () => {
