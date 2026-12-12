@@ -29,6 +29,8 @@ const PACKAGES = [
   },
 ];
 const ALLOWED_FILE = /^(?:dist\/|package\.json$|readme(?:\..*)?$|license(?:\..*)?$)/i;
+// テスト用のコード（__tests__ 配下、*.test.*）は dist に入っていても公開物に含めない
+const TEST_FILE = /(?:^|\/)__tests__\/|\.test\.[^/]+$/;
 const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
 
 function run(command, args) {
@@ -65,7 +67,7 @@ function inspectPack(packageInfo, manifest, destination) {
     );
   }
   const paths = new Set(pack.files.map(({ path }) => path));
-  const unexpected = [...paths].filter((path) => !ALLOWED_FILE.test(path));
+  const unexpected = [...paths].filter((path) => !ALLOWED_FILE.test(path) || TEST_FILE.test(path));
   const missing = packageInfo.entries.filter((path) => !paths.has(path));
   if (unexpected.length > 0 || missing.length > 0) {
     throw new Error(
