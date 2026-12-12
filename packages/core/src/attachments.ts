@@ -76,5 +76,7 @@ const MIME_TYPES: Record<string, string> = {
  * json/epub/heic/avif 等を受け付け、対応していない拡張子は作成時点で 400 を返す（アップロード失敗として報告される）
  */
 export function mimeTypeFor(filename: string): string {
-  return MIME_TYPES[extensionOf(filename)] ?? 'application/octet-stream';
+  const ext = extensionOf(filename);
+  // 拡張子が `constructor` 等でも Object.prototype のプロパティを拾わない
+  return Object.hasOwn(MIME_TYPES, ext) ? MIME_TYPES[ext]! : 'application/octet-stream';
 }

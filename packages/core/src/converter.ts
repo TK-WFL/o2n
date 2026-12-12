@@ -282,8 +282,10 @@ function convertCallouts(text: string, entries: ReportEntry[], sourcePath: strin
     if (calloutMatch) {
       const [, indent = '', rawType, fold, titleText] = calloutMatch;
       const type = (rawType ?? '').toLowerCase();
-      const style = CALLOUT_TYPE_MAP[type] ?? DEFAULT_CALLOUT;
-      if (!CALLOUT_TYPE_MAP[type]) {
+      // `[!constructor]` 等が Object.prototype のプロパティを拾わないよう、自身のキーだけを見る
+      const known = Object.hasOwn(CALLOUT_TYPE_MAP, type);
+      const style = known ? CALLOUT_TYPE_MAP[type]! : DEFAULT_CALLOUT;
+      if (!known) {
         entries.push({ category: 'downgraded', path: sourcePath, message: `未知のcallout種別 "${type}" をデフォルト表示(ℹ️/gray)に変換しました` });
       }
       const bodyLines: string[] = [];

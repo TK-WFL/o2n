@@ -467,7 +467,7 @@ async function runPass1(
       // 上限で切り詰め・省略した値は、page_treeモードと同じメタcalloutで本文冒頭に全文を退避する
       // （該当キーのみ。正常に入ったプロパティまで重複させない）
       if (row.issues.length > 0) {
-        const retained: Record<string, unknown> = {};
+        const retained = Object.create(null) as Record<string, unknown>; // キーは frontmatter 由来
         for (const issue of row.issues) {
           retained[issue.key] = fields[issue.key];
           report.push({ category: 'downgraded', path: note.path, message: `プロパティ "${issue.key}": ${issue.message}` });

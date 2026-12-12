@@ -159,9 +159,10 @@ export class StateStore {
         planHash: opts.planHash,
         notionWorkspaceId: opts.notionWorkspaceId,
         notionBotId: opts.notionBotId,
-        notes: {},
-        files: {},
-        folders: {},
+        // キーは vault 内のパス。`__proto__` というフォルダも通常のキーとして記録できるようプロトタイプ無しにする
+        notes: Object.create(null) as StateFile['notes'],
+        files: Object.create(null) as StateFile['files'],
+        folders: Object.create(null) as StateFile['folders'],
       };
       const store = new StateStore(vaultPath, fresh, readOnly);
       store.signingKey = signingKey;

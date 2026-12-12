@@ -601,3 +601,11 @@ describe('リスト項目の中のコードブロック', () => {
     expect(r.entries.some((e) => e.message.includes('dataviewコードブロック'))).toBe(true);
   });
 });
+
+describe('Object.prototype と同名の callout 種別', () => {
+  it('[!constructor] は未知の種別としてデフォルト表示になる', () => {
+    const r = convertNote('> [!constructor] t\n> body', ctx());
+    expect(r.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**t**<br>body</callout>');
+    expect(r.entries.some((e) => e.message.includes('未知のcallout種別 "constructor"'))).toBe(true);
+  });
+});

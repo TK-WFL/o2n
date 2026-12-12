@@ -360,14 +360,17 @@ export async function scanVault(vaultPath: string): Promise<VaultInventory> {
   const attachments: AttachmentRef[] = [];
   const warnings: NoteResolutionWarning[] = [];
   const skipped: SkippedFile[] = [];
-  const folderTree: Record<string, string[]> = {};
-  const frontmatterKeyStats: Record<string, number> = {};
+  // フォルダ名や frontmatter のキーは vault 由来なので、`constructor` や `__proto__` という名前でも
+  // Object.prototype の同名プロパティと混ざらないよう、プロトタイプの無いオブジェクトに集める
+  // （`{}` だと `constructor` という名前のフォルダでスキャン全体が例外で止まっていた）
+  const folderTree: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+  const frontmatterKeyStats: Record<string, number> = Object.create(null) as Record<string, number>;
 
   const allFileSet = new Set(allFiles);
   for (const relPath of allFiles) {
     const ext = relPath.split('.').pop()?.toLowerCase() ?? '';
-    const reason = NON_CONVERTIBLE_EXTENSIONS[ext];
-    if (reason) skipped.push({ path: relPath, reason });
+    // 拡張子が `constructor` 等でも Object.prototype のプロパティを拾わない
+    if (Object.hasOwn(NON_CONVERTIBLE_EXTENSIONS, ext)) skipped.push({ path: relPath, reason: NON_CONVERTIBLE_EXTENSIONS[ext]! });
   }
 
   for (const relPath of mdPaths) {
