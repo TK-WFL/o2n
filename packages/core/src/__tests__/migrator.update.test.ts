@@ -209,3 +209,50 @@ describe('変更判定の指紋（#136）', () => {
     expect(JSON.stringify(replace?.body)).toContain('埋め込み先を編集');
   });
 });
+
+describe('ページ作成直後の失敗と resume', () => {
+  const creates = (mock: ReturnType<typeof createMockServer>) => mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages').length;
+
+  it('2 つ目以降の本文の追記に失敗しても、resume で同じページを書き直し、ページを作り直さない', async () => {
+    // 1 リクエストに収まらない長さのノート（作成後に insert_content で残りを追記する）
+    const long = Array.from({ length: 4000 }, (_, i) => `段落 ${i} ${'あ'.repeat(100)}`).join('\n\n');
+    await fs.writeFile(path.join(tmpDir, 'A.md'), `# A\n\n${long}\n`);
+    const mock = createMockServer();
+    mock.failMarkdownPatchOfType('insert_content');
+    const first = await setupMigration(tmpDir, mock.fetchImpl);
+    await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
+    const failed = first.state.getNote('A.md')!;
+    expect(failed.status).toBe('failed');
+    expect(failed.pageId).toBeTruthy();
+    expect(failed.contentHash).toBeUndefined();
+    const createsBefore = creates(mock);
+
+    mock.failMarkdownPatchOfType(null);
+    const second = await setupMigration(tmpDir, mock.fetchImpl);
+    const report = await runMigration({ vaultPath: tmpDir, plan: second.plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
+
+    expect(creates(mock)).toBe(createsBefore);
+    expect(second.state.getNote('A.md')).toMatchObject({ status: 'done', pageId: failed.pageId });
+    expect(mock.calls.some((c) => c.method === 'PATCH' && c.path === `/pages/${failed.pageId}/markdown` && (c.body as { type?: string }).type === 'replace_content')).toBe(true);
+    expect(report.some((e) => e.message.includes('同じページの本文を書き直しました'))).toBe(true);
+  });
+
+  it('カバー画像を設定できなくても、警告を出してノートの移行は完了する', async () => {
+    await fs.writeFile(path.join(tmpDir, 'A.md'), '---\ncover: https://example.com/c.png\n---\n# A\n\nbody\n');
+    const mock = createMockServer();
+    const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
+      const p = new URL(String(url)).pathname;
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { cover?: unknown }) : undefined;
+      if (init?.method === 'PATCH' && /^\/v1\/pages\/[^/]+$/.test(p) && body?.cover) {
+        return new Response(JSON.stringify({ code: 'validation_error', message: 'cover url invalid' }), { status: 400 });
+      }
+      return mock.fetchImpl(url, init);
+    }) as typeof fetch;
+    const s = await setupMigration(tmpDir, fetchImpl);
+    const report = await runMigration({ vaultPath: tmpDir, plan: s.plan, inventory: s.inventory, api: s.api, state: s.state, dryRun: false });
+
+    expect(creates(mock)).toBe(2);
+    expect(s.state.getNote('A.md')?.status).toBe('done');
+    expect(report.some((e) => e.category === 'warning' && e.message.includes('アイコン・カバーを設定できませんでした'))).toBe(true);
+  });
+});
