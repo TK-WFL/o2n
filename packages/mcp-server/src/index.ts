@@ -251,6 +251,11 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
 
     const inventory = await scanVault(resolved);
     const plan = await loadOrCreatePlan(resolved, parentPageId);
+    // 本実行の state.json はこの parentPageId に結び付く。plan.json が別の値のままだと、parentPageId を
+    // 受け取らない resume_migration / `o2n resume` が state と食い違って再開できないので書き戻す（dry-run は上書きしない）
+    if (!dryRun && (await loadOrCreatePlan(resolved)).parentPageId !== plan.parentPageId) {
+      await savePlan(resolved, plan);
+    }
     const estimateSeconds = Math.ceil((inventory.notes.length + inventory.attachments.length) * 3 * 0.4);
 
     setJob(resolved, { status: 'running', done: 0, total: inventory.notes.length, currentPath: '', startedAt: Date.now() });
