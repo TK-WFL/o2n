@@ -515,6 +515,20 @@ describe('HTML コメントと取りこぼし記法（#137, #141）', () => {
     expect(r.markdown).toBe('⟦o2n-link-0⟧ と ⟦o2n-link-1⟧');
   });
 
+  it('コードブロックの後ろにある脚注定義も、前の本文の参照に展開される', () => {
+    const r = convertNote('主張[^1]です。\n\n```js\nconst a = x[^1];\n```\n\n[^1]: 出典はX\n', ctx());
+    expect(r.markdown).toBe('主張 (出典はX)です。\n\n```js\nconst a = x[^1];\n```\n\n\n');
+    expect(r.entries.filter((e) => e.message.includes('脚注 [^1]'))).toHaveLength(1);
+    // 定義が先、参照がコードブロックの後ろでも同じ
+    expect(convertNote('[^n]: 注記\n\n```\ncode\n```\n\n本文[^n]', ctx()).markdown).toBe('\n\n```\ncode\n```\n\n本文 (注記)');
+  });
+
+  it('どこからも参照されない脚注定義は本文に残す', () => {
+    expect(convertNote('本文\n\n[^1]: 参照の無い注記\n    続き\n', ctx()).markdown).toBe('本文\n\n[^1]: 参照の無い注記\n    続き\n');
+    // 参照がコードブロック内にしか無い場合も定義の文章は消えない
+    expect(convertNote('```\nx[^1]\n```\n\n[^1]: 注記\n', ctx()).markdown).toBe('```\nx[^1]\n```\n\n[^1]: 注記\n');
+  });
+
   it('インライン脚注と複数行脚注を文中展開する', () => {
     expect(convertNote('本文^[注記] 続き', ctx()).markdown).toBe('本文 (注記) 続き');
     expect(convertNote('x[^1]\n\n[^1]: 一行目\n    二行目\n\n後', ctx()).markdown).toBe('x (一行目 二行目)\n\n後');

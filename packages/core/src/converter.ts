@@ -450,11 +450,25 @@ function stripComments(text: string, entries: ReportEntry[], sourcePath: string)
   return out;
 }
 
-function expandFootnotes(text: string, entries: ReportEntry[], sourcePath: string): string {
+/**
+ * 脚注の定義（`[^id]: 本文`）。本文はコードブロックで区切って変換するが、定義は参照と別の区間
+ * （コードブロックの後ろ等）に置かれることが多いので、ノート全体で1つにまとめて持つ
+ */
+interface FootnoteDefs {
+  /** 定義の出現順。raw は定義の元の行（どこからも参照されなかったときに本文へ戻す） */
+  defs: Array<{ id: string; raw: string }>;
+  bodies: Map<string, string>;
+  /** 本文中に参照 `[^id]` があった脚注ID */
+  used: Set<string>;
+}
+
+const FOOTNOTE_DEF_SENTINEL_RE = /⟦o2n-fndef-(\d+)⟧/g;
+
+/** 脚注の定義行を取り出して番兵行に置き換える（参照の展開は全区間の定義が揃ってから行う） */
+function collectFootnoteDefs(text: string, footnotes: FootnoteDefs): string {
   // ReDoS対策: `gm` により行ごとにマッチを試みるため、1行あたりのバックトラックが小さくても
   // 行数分積み上がる（`[` を除外する前は、`[^` で始まる行を2万行与えると約9.5秒かかった）。
   const defRe = /^\[\^([^[\]]+)\]:[ \t]*(.+)$/;
-  const defs = new Map<string, string>();
   // 定義の直後に字下げ（4 スペース or タブ）で続く行は同じ脚注の続き（#141）。以前は続きの行が
   // 本文に字下げ付きで残っていた
   const lines = text.split('\n');
@@ -465,25 +479,33 @@ function expandFootnotes(text: string, entries: ReportEntry[], sourcePath: strin
       kept.push(lines[i]!);
       continue;
     }
+    const rawLines = [lines[i]!];
     const parts = [m[2]!.trim()];
     while (i + 1 < lines.length && /^(?: {4}|\t)\S/.test(lines[i + 1]!)) {
+      rawLines.push(lines[i + 1]!);
       parts.push(lines[i + 1]!.trim());
       i += 1;
     }
-    defs.set(m[1]!, parts.join(' '));
-    kept.push('');
+    footnotes.bodies.set(m[1]!, parts.join(' '));
+    kept.push(`⟦o2n-fndef-${footnotes.defs.length}⟧`);
+    footnotes.defs.push({ id: m[1]!, raw: rawLines.join('\n') });
   }
-  let withoutDefs = kept.join('\n');
+  return kept.join('\n');
+}
+
+/** インライン脚注と、定義のある脚注参照を文中展開する */
+function expandFootnoteRefs(text: string, footnotes: FootnoteDefs, entries: ReportEntry[], sourcePath: string): string {
   // インライン脚注 `^[本文]`（#141）も同じく文中展開する
-  withoutDefs = withoutDefs.replace(/\^\[([^[\]\n]+)\]/g, (_m, body: string) => {
+  const withInline = text.replace(/\^\[([^[\]\n]+)\]/g, (_m, body: string) => {
     entries.push({ category: 'downgraded', path: sourcePath, message: 'インライン脚注を文中展開に降格しました' });
     return ` (${body.trim()})`;
   });
-  if (defs.size === 0) return withoutDefs;
+  if (footnotes.bodies.size === 0) return withInline;
   // ReDoS対策（WIKILINK_RE と同じ理由で `[` を除外。脚注IDに `[` は現れない）
-  const result = withoutDefs.replace(/\[\^([^[\]]+)\]/g, (m, id) => {
-    const body = defs.get(id);
+  return withInline.replace(/\[\^([^[\]]+)\]/g, (m, id: string) => {
+    const body = footnotes.bodies.get(id);
     if (body === undefined) return m;
+    footnotes.used.add(id);
     entries.push({
       category: 'downgraded',
       path: sourcePath,
@@ -491,7 +513,22 @@ function expandFootnotes(text: string, entries: ReportEntry[], sourcePath: strin
     });
     return ` (${body})`;
   });
-  return result.replace(/\n{3,}/g, '\n\n');
+}
+
+/**
+ * 定義の番兵行を片付ける。参照された定義は行ごと消し、どこからも参照されなかった定義は元の行に戻す
+ * （参照がコードブロック内にしか無い場合などに、定義の文章が黙って消えないようにする）
+ */
+function settleFootnoteDefs(text: string, footnotes: FootnoteDefs): string {
+  let removed = false;
+  const out = text.replace(FOOTNOTE_DEF_SENTINEL_RE, (m, n: string) => {
+    const def = footnotes.defs[Number(n)];
+    if (!def) return m;
+    if (!footnotes.used.has(def.id)) return def.raw;
+    removed = true;
+    return '';
+  });
+  return removed ? out.replace(/\n{3,}/g, '\n\n') : out;
 }
 
 let linkCounter = 0;
@@ -829,18 +866,30 @@ export function convertNote(content: string, ctx: ConverterContext): ConvertNote
   };
 }
 
-/** リンク・添付・ハイライト・脚注などのインライン変換（インラインコード内は対象外、#79） */
-function convertInline(text: string, ctx: ConverterContext, acc: ConversionAccumulator): string {
+/** インライン変換の途中結果。脚注の展開（finishInline）はノート全体の定義が揃ってから行う */
+interface InlinePart {
+  text: string;
+  /** インラインコードの番兵を元に戻す。コードブロックには無い */
+  restore?: (t: string) => string;
+}
+
+/** リンク・添付・ハイライトなどのインライン変換と、脚注定義の収集（インラインコード内は対象外、#79） */
+function convertInline(text: string, ctx: ConverterContext, acc: ConversionAccumulator, footnotes: FootnoteDefs): InlinePart {
   const { text: withoutInlineCode, restore } = protectInlineCode(text);
   let t = withoutInlineCode;
   t = convertWikiLinks(t, ctx, acc);
   t = convertMarkdownLinksAndImages(t, ctx, acc.entries, acc.pendingLinks, acc.pendingFiles);
   t = convertHighlights(t);
-  t = expandFootnotes(t, acc.entries, ctx.sourcePath);
+  t = collectFootnoteDefs(t, footnotes);
+  return { text: t, restore };
+}
+
+/** 脚注の展開以降のインライン変換 */
+function finishInline(text: string, footnotes: FootnoteDefs): string {
+  const t = settleFootnoteDefs(text, footnotes);
   // ブロック ID（`段落 ^abc123`、単独行の `^abc123`）は Obsidian では表示されないが、Notion では文字として
   // 残っていた（#141）。行末のものだけを取り除く（数式の `x^2` 等は直前が空白でないので対象外）
-  t = t.replace(/(^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/gm, '');
-  return restore(t);
+  return t.replace(/(^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/gm, '');
 }
 
 /** convertNote の本体。インライン展開（#80）で埋め込み先ノートにも再帰的に適用される */
@@ -849,9 +898,13 @@ function convertBody(content: string, ctx: ConverterContext, acc: ConversionAccu
   if (content.includes(ESCAPE_TARGET)) acc.needsEscapeRestore = true;
   const escaped = content.includes(ESCAPE_TARGET) ? content.split(ESCAPE_TARGET).join(ESCAPE_SENTINEL) : content;
 
+  // 脚注の定義はこの本文全体で共有する。区間ごとに展開すると、コードブロックの後ろに置かれた定義が
+  // 前の区間の参照 `[^1]` に届かず、定義の文章だけが消えていた
+  const footnotes: FootnoteDefs = { defs: [], bodies: new Map(), used: new Set() };
+
   // コメント除去は fence 分割の前に本文全体へ（コードブロックをまたぐコメントも消す、#106）
   const segments = splitCodeFences(stripComments(escaped, entries, ctx.sourcePath));
-  const converted = segments.map((seg) => {
+  const parts: InlinePart[] = segments.flatMap((seg): InlinePart[] => {
     if (seg.type === 'code') {
       if (seg.lang === 'dataview' || seg.lang === 'dataviewjs') {
         entries.push({
@@ -860,7 +913,7 @@ function convertBody(content: string, ctx: ConverterContext, acc: ConversionAccu
           message: `${seg.lang}コードブロックはそのまま保持しました（実行結果は再現されません）`,
         });
       }
-      return seg.content; // mermaid含め、コードブロックは常にそのまま保持
+      return [{ text: seg.content }]; // mermaid含め、コードブロックは常にそのまま保持
     }
     let t = seg.content;
     t = normalizeHeadingDepth(t, entries, ctx.sourcePath);
@@ -868,10 +921,10 @@ function convertBody(content: string, ctx: ConverterContext, acc: ConversionAccu
     t = convertCallouts(t, entries, ctx.sourcePath);
     // callout 本文から取り出されたコードブロック（`> ```` → ```` ````）は変換対象外にする（#104）。
     // 再度 fence で分割し、テキスト部分だけにインライン変換を適用する
-    return splitCodeFences(t)
-      .map((sub) => (sub.type === 'code' ? sub.content : convertInline(sub.content, ctx, acc)))
-      .join('');
+    return splitCodeFences(t).map((sub) => (sub.type === 'code' ? { text: sub.content } : convertInline(sub.content, ctx, acc, footnotes)));
   });
 
-  return converted.join('');
+  // 参照の展開を全区間で済ませてから定義行を片付ける（後ろの区間にある参照も「参照あり」に数えるため）
+  const expanded = parts.map((p) => (p.restore ? { ...p, text: expandFootnoteRefs(p.text, footnotes, entries, ctx.sourcePath) } : p));
+  return expanded.map((p) => (p.restore ? p.restore(finishInline(p.text, footnotes)) : p.text)).join('');
 }
