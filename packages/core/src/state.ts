@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { FileState, FolderState, NoteState, StateFile } from './types.js';
@@ -53,8 +53,38 @@ function unsignedStateData(data: StateFile): StateFile {
   return unsigned;
 }
 
+function hmac(text: string, key: string): string {
+  return 'hmac-sha256:' + createHmac('sha256', key).update(text).digest('hex');
+}
+
+/**
+ * 署名はキーの並び順に依存しない正規形に対して計算する。
+ * 以前はメモリ上のキー順のまま JSON.stringify した文字列に署名していたため、読み込み時に
+ * スキーマがキーを並べ直すと、誰も書き換えていない state.json の署名が合わなくなることがあった。
+ * JSON を一度往復させるのは、undefined の値を「ファイルに書かれる内容」と同じ扱い（キーごと無い）にするため
+ */
 function signState(data: StateFile, key: string): string {
-  return 'hmac-sha256:' + createHmac('sha256', key).update(JSON.stringify(unsignedStateData(data))).digest('hex');
+  return hmac(stableStringify(JSON.parse(JSON.stringify(unsignedStateData(data)))), key);
+}
+
+function sameSignature(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/**
+ * state.json の署名を確かめる。
+ * 旧バージョンが書いた state.json は「ファイルに書かれたキー順のまま」の文字列に署名されているので、
+ * 正規形で合わないときは、ファイルを読んだままの値（rawParsed）でも照合する。次の書き込みからは正規形になる
+ */
+function verifyStateSignature(data: StateFile, rawParsed: unknown, key: string): boolean {
+  if (!data.signature) return false;
+  if (sameSignature(data.signature, signState(data, key))) return true;
+  if (!rawParsed || typeof rawParsed !== 'object' || Array.isArray(rawParsed)) return false;
+  const { signature, ...legacy } = rawParsed as Record<string, unknown>;
+  void signature;
+  return sameSignature(data.signature, hmac(JSON.stringify(legacy), key));
 }
 
 export class StateIntegrityError extends Error {
@@ -99,8 +129,9 @@ export class StateStore {
     const signingKey = await loadOrCreateSigningKey(readOnly);
     try {
       const raw = await readVaultStateFile(vaultPath, 'state.json');
-      const data = parseStateFile(JSON.parse(raw));
-      validateStateBinding(data, {
+      const rawParsed: unknown = JSON.parse(raw);
+      const data = parseStateFile(rawParsed);
+      validateStateBinding(data, rawParsed, {
         parentPageId,
         canonicalVaultPath,
         planHash: opts.planHash,
@@ -228,14 +259,16 @@ export class StateStore {
 export async function loadStateForVerify(vaultPath: string): Promise<{ state: StateFile; signatureChecked: boolean }> {
   const raw = await readVaultStateFile(vaultPath, 'state.json');
   let state: StateFile;
+  let rawParsed: unknown;
   try {
-    state = parseStateFile(JSON.parse(raw));
+    rawParsed = JSON.parse(raw);
+    state = parseStateFile(rawParsed);
   } catch {
     throw new StateIntegrityError('state.json の形式が正しくないため、検証を中止しました。');
   }
   const signingKey = await loadOrCreateSigningKey(true);
   if (!signingKey) return { state, signatureChecked: false };
-  if (state.version !== 2 || !state.signature || state.signature !== signState(state, signingKey)) {
+  if (state.version !== 2 || !verifyStateSignature(state, rawParsed, signingKey)) {
     throw new StateIntegrityError(
       'state.json の署名を確認できないため、検証を中止しました。別の端末や古いバージョンで作られたか、書き換えられた可能性があります。移行を実行した端末で verify を実行してください。',
     );
@@ -245,6 +278,7 @@ export async function loadStateForVerify(vaultPath: string): Promise<{ state: St
 
 function validateStateBinding(
   data: StateFile,
+  rawParsed: unknown,
   opts: {
     parentPageId: string;
     canonicalVaultPath: string;
@@ -278,7 +312,7 @@ function validateStateBinding(
   if (opts.notionBotId && data.notionBotId !== opts.notionBotId) {
     throw new StateIntegrityError('state.json のNotion botが現在の認証情報と一致しません。');
   }
-  if (!opts.signingKey || !data.signature || data.signature !== signState(data, opts.signingKey)) {
+  if (!opts.signingKey || !verifyStateSignature(data, rawParsed, opts.signingKey)) {
     throw new StateIntegrityError('state.json の署名検証に失敗しました。改ざんの可能性があるため停止します。');
   }
 }
