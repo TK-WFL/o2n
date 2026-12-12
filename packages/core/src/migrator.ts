@@ -1157,7 +1157,11 @@ async function runPass3(opts: MigratorOptions, report: ReportEntry[]): Promise<v
           // 過去の実行で正常に貼り付け済みでも記録が残っていない。ファイル自体が
           // 既に'attached'なら「見つからない」のは過去の正常完了である可能性が高いため、
           // 誤警告にせず記録だけ補完する（自己修復）。
-          if (existingFile?.status === 'attached') {
+          // ただし対象は旧形式の state のノート（完了済みで attachedPlaceholders の記録が無い）だけに限る。
+          // 同じファイルを別のノートが貼り付け済みというだけで補完すると、このノートに貼れていない
+          // 添付まで「貼り付け済み」と記録され、警告も出ず、resume でも再試行されなくなる
+          const legacyNote = noteState.status === 'done' && noteState.attachedPlaceholders === undefined;
+          if (legacyNote && existingFile?.status === 'attached') {
             attachedPlaceholders.add(file.placeholder);
             await state.setNote(note.path, { ...state.getNote(note.path)!, attachedPlaceholders: [...attachedPlaceholders] });
             continue;

@@ -240,6 +240,28 @@ describe('migrator 3パス統合テスト（モック）', () => {
     expect(state2.getFile('Sub/pic.png')?.status).toBe('attached');
   });
 
+  it('同じファイルを別のノートが貼り付け済みでも、このノートで貼れなかった添付は警告し、貼り付け済みと記録しない', async () => {
+    await fs.writeFile(path.join(tmpDir, 'Sub', 'Z.md'), '# Z\n\n![[pic.png]]\n');
+    const mock = createMockServer();
+    // 添付のあるページは Sub Note → Z の順に作られる。Z のページだけ、プレースホルダーの
+    // ブロックを見つけられない状態にする
+    let pagesWithFiles = 0;
+    const fetchImpl = withPageBlocksRewrite(mock, (_id, existing) => {
+      pagesWithFiles += 1;
+      return pagesWithFiles === 2 ? [] : existing;
+    });
+    const inventory = await scanVault(tmpDir);
+    const plan = buildPlan(inventory, { parentPageId: 'root-page' });
+    const api = new NotionApi(new NotionClient({ token: 'test', fetchImpl, rateLimit: { concurrency: 5, interval: 10, intervalCap: 5 } }));
+    const state = await StateStore.load(tmpDir, 'root-page');
+    const report = await runMigration({ vaultPath: tmpDir, plan, inventory, api, state, dryRun: false });
+
+    expect(state.getFile('Sub/pic.png')?.status).toBe('attached');
+    expect(state.getNote('Sub/Sub Note.md')?.attachedPlaceholders).toHaveLength(1);
+    expect(report.some((e) => e.category === 'warning' && e.path === 'Sub/Z.md' && e.message.includes('添付プレースホルダーが見つかりませんでした'))).toBe(true);
+    expect(state.getNote('Sub/Z.md')?.attachedPlaceholders ?? []).toHaveLength(0);
+  });
+
   it('attachedPlaceholders未記録の旧state（本修正より前のバージョン）をresumeしても誤警告せず自己修復する（回帰テスト）', async () => {
     const { fetchImpl } = createMockServer();
     const inventory = await scanVault(tmpDir);
