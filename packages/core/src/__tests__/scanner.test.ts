@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
-import { buildAliasIndex, buildNameIndex, exceedsNodeBudget, resolveNoteLink, scanVault } from '../scanner.js';
+import { convertNote } from '../converter.js';
+import { buildAliasIndex, buildNameIndex, exceedsNodeBudget, resolveByFilename, resolveNoteLink, scanVault } from '../scanner.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT = path.resolve(__dirname, '../../../../fixtures/test-vault');
@@ -408,6 +409,69 @@ describe('中間フォルダ（#135）', () => {
       expect(Object.keys(inv.folderTree).sort()).toEqual(['', 'A', 'A/B', 'A/B/C', 'P', 'P/X']);
       expect(inv.folderTree['A']).toEqual([]);
       expect(inv.folderTree['A/B/C']).toEqual(['A/B/C/n.md']);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('フォルダ付きリンクの解決', () => {
+  const nameIndex = buildNameIndex(['A/Note.md', 'B/Note.md', 'A/sub/x.md', 'index.md']);
+  const noAlias = new Map<string, string[]>();
+
+  it('[[B/Note]] は同名ノートがリンク元の近くにあっても B/Note.md に解決される', () => {
+    const r = resolveNoteLink('B/Note', 'A/sub/x.md', nameIndex, noAlias);
+    expect(r.resolved).toBe('B/Note.md');
+    expect(r.warning).toBeUndefined();
+    expect(resolveNoteLink('A/Note', 'index.md', nameIndex, noAlias).resolved).toBe('A/Note.md');
+    expect(resolveNoteLink('B/Note.md', 'A/sub/x.md', nameIndex, noAlias).resolved).toBe('B/Note.md');
+  });
+
+  it('大文字小文字が違うフォルダ指定と、../ で始まる相対パスも同じノートに解決される', () => {
+    expect(resolveNoteLink('b/note', 'A/sub/x.md', nameIndex, noAlias).resolved).toBe('B/Note.md');
+    expect(resolveNoteLink('../../B/Note.md', 'A/sub/x.md', nameIndex, noAlias).resolved).toBe('B/Note.md');
+  });
+
+  it('フォルダ指定に一致する候補が無ければ従来通りファイル名で探す', () => {
+    expect(resolveNoteLink('Old/Note', 'A/sub/x.md', nameIndex, noAlias).resolved).toBe('A/Note.md');
+    const far = resolveNoteLink('Old/Note', 'index.md', nameIndex, noAlias);
+    expect(far.warning?.reason).toBe('ambiguous');
+  });
+
+  it('フォルダ指定の無い [[Note]] は従来通りリンク元に近いノートに解決される', () => {
+    expect(resolveNoteLink('Note', 'A/sub/x.md', nameIndex, noAlias).resolved).toBe('A/Note.md');
+  });
+
+  it('フォルダ指定に複数の候補が一致する場合は、その中でパス近接を適用する', () => {
+    const idx = buildNameIndex(['P/img/a.png', 'Q/img/a.png', 'P/a.png']);
+    expect(resolveByFilename('img/a.png', 'Q/n.md', idx).resolved).toBe('Q/img/a.png');
+    const r = resolveByFilename('img/a.png', 'n.md', idx);
+    expect(r.warning?.reason).toBe('ambiguous');
+    expect(r.warning?.candidates?.sort()).toEqual(['P/img/a.png', 'Q/img/a.png']);
+  });
+
+  it('本文の変換でも、フォルダ付きの添付・md 形式リンクは書かれたフォルダのファイルに解決される', () => {
+    const files = buildNameIndex(['A/img.png', 'B/img.png']);
+    const sourcePath = 'A/sub/x.md';
+    const r = convertNote('![[B/img.png]] ![](../../B/img.png) ![](B/img.png) [md](../../B/Note.md)', {
+      sourcePath,
+      resolveNoteLink: (t) => resolveNoteLink(t, sourcePath, nameIndex, noAlias).resolved,
+      resolveAttachment: (t) => resolveByFilename(t, sourcePath, files).resolved,
+    });
+    expect(r.pendingFiles.map((f) => f.targetPath)).toEqual(['B/img.png', 'B/img.png', 'B/img.png']);
+    expect(r.pendingLinks.map((l) => l.targetPath)).toEqual(['B/Note.md']);
+  });
+
+  it('同名の添付が複数あるとき、![[B/img.png]] と ![](../../B/img.png) は B/img.png を指す', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'o2n-scan-linkpath-'));
+    try {
+      await fs.mkdir(path.join(dir, 'A', 'sub'), { recursive: true });
+      await fs.mkdir(path.join(dir, 'B'), { recursive: true });
+      await fs.writeFile(path.join(dir, 'A', 'img.png'), 'a');
+      await fs.writeFile(path.join(dir, 'B', 'img.png'), 'b');
+      await fs.writeFile(path.join(dir, 'A', 'sub', 'x.md'), '![[B/img.png]]\n\n![](../../B/img.png)\n\n![](B/img.png)\n\n![](../img.png)\n');
+      const inv = await scanVault(dir);
+      expect(inv.attachments.map((a) => a.targetPath)).toEqual(['B/img.png', 'B/img.png', 'B/img.png', 'A/img.png']);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
