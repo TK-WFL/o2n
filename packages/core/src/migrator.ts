@@ -642,11 +642,13 @@ async function resolveDeferredLinks(opts: MigratorOptions, report: ReportEntry[]
       return;
     }
     const done = new Set<DeferredLink>();
+    // ブロックの更新に失敗したリンク。保留のまま残して次回の resume でやり直す
+    const failed = new Set<DeferredLink>();
     for (const block of blocks) {
       const payload = block[block.type] as { rich_text?: RichTextRun[] } | undefined;
       let runs = payload?.rich_text;
       if (!Array.isArray(runs)) continue;
-      let changed = false;
+      const touched: DeferredLink[] = [];
       for (const d of ready) {
         const url = state.getNote(d.targetPath)!.pageUrl!;
         const next: RichTextRun[] = [];
@@ -658,24 +660,32 @@ async function resolveDeferredLinks(opts: MigratorOptions, report: ReportEntry[]
               if (piece) next.push({ ...r, text: { ...r.text!, content: piece }, plain_text: piece });
               if (i < pieces.length - 1) next.push({ ...r, text: { content: d.displayText, link: { url } }, plain_text: d.displayText, href: url });
             });
-            changed = true;
-            done.add(d);
+            if (!touched.includes(d)) touched.push(d);
           } else {
             next.push(r);
           }
         }
         runs = next;
       }
-      if (changed) {
+      if (touched.length > 0) {
         const clean = runs.map(({ plain_text: _p, href: _h, ...rest }) => rest);
-        await api.updateBlock(block.id, { [block.type]: { rich_text: clean } });
+        try {
+          await api.updateBlock(block.id, { [block.type]: { rich_text: clean } });
+          for (const d of touched) done.add(d);
+        } catch (err) {
+          // 1 つのブロックを更新できないだけで移行全体を止めない（以前はここで例外が上まで伝わり、
+          // レポートも添付の処理も行われず、resume のたびに同じ場所で止まっていた）
+          if (err instanceof NotionBlockLimitError) throw err;
+          for (const d of touched) failed.add(d);
+          report.push({ category: 'warning', path: note.path, message: `保留していたリンクを書き換えられませんでした（次回の resume で再試行します）: ${String(err)}` });
+        }
       }
     }
-    for (const d of ready.filter((x) => !done.has(x))) {
+    for (const d of ready.filter((x) => !done.has(x) && !failed.has(x))) {
       report.push({ category: 'warning', path: note.path, message: `保留していたリンク "${d.text}" を本文中で見つけられず書き換えられませんでした（書式が一部だけ変わっている等）` });
     }
     // 書き換えた・見つからなかったものは保留を解除し、リンク先がまだ未作成のものだけ次回に残す
-    const stillWaiting = deferred.filter((d) => !ready.includes(d));
+    const stillWaiting = deferred.filter((d) => !ready.includes(d) || (failed.has(d) && !done.has(d)));
     await state.setNote(note.path, { ...state.getNote(note.path)!, deferredLinks: stillWaiting.length > 0 ? stillWaiting : undefined });
   });
 }
