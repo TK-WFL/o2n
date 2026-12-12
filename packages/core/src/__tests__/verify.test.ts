@@ -53,6 +53,22 @@ describe('summarizeState', () => {
     expect(s.counts.failed).toBe(1);
     expect(s.untracked).toEqual(['d.md']);
   });
+
+  it('ページ作成後の処理が終わっていないノートを incomplete に挙げる（vault に無いものは除く）', () => {
+    const s = summarizeState(
+      stateWith({
+        'a.md': { status: 'done' },
+        'b.md': { status: 'created', pageId: 'p-b', error: 'リンク解決に失敗' },
+        'c.md': { status: 'linked', pageId: 'p-c' },
+        'd.md': { status: 'failed' },
+        'e.md': { status: 'skipped' },
+        'gone.md': { status: 'created', pageId: 'p-gone' },
+      }),
+      inventoryWith(['a.md', 'b.md', 'c.md', 'd.md', 'e.md', 'f.md']),
+    );
+    expect(s.incomplete).toEqual(['b.md', 'c.md']);
+    expect(s.untracked).toEqual(['f.md']);
+  });
 });
 
 describe('deepVerifyNotes（#81）', () => {

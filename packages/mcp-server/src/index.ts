@@ -314,8 +314,23 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
           });
           return;
         }
+        // 中断されなくても、ページ作成に失敗したノート（failed）や、リンク解決に失敗して created のまま残った
+        // ノート・フォルダを作れず未着手のまま残ったノート（未完了）があり得る。done だけでは全件成功と
+        // 区別できないので件数と再開方法を添える。dry-run は実際には何も作らないので付けない
+        const failedCount = Object.values(state.snapshot.notes).filter((n) => n.status === 'failed').length;
+        const summary = summarizeState(state.snapshot, inventory);
+        const incompleteCount = dryRun ? 0 : summary.incomplete.length + summary.untracked.length;
+        const leftover =
+          !dryRun && failedCount + incompleteCount > 0
+            ? {
+                failed: failedCount,
+                incomplete: incompleteCount,
+                warning: `移行は最後まで進みましたが、失敗 ${failedCount}件・未完了（リンクの解決などが終わっていない、または未着手）${incompleteCount}件が残っています。get_report で内容を確認し、resume_migration で続きから再開してください。`,
+              }
+            : {};
         setJob(resolved, {
           status: 'done',
+          ...leftover,
           done: inventory.notes.length,
           total: inventory.notes.length,
           currentPath: '',
@@ -432,7 +447,7 @@ server.tool(
 
 server.tool(
   'migration_status',
-  '進行中/完了した移行の進捗（done / failed / pending件数、現在のパス）を返す。',
+  '進行中/完了した移行の進捗（done / failed / pending件数、現在のパス）を返す。job.status が done でも job.warning があれば、失敗または未完了のノートが残っている。',
   { vaultPath: z.string().describe('Obsidian vaultの絶対パス') },
   async ({ vaultPath }) => {
     const guard = await guardVaultPath(vaultPath);

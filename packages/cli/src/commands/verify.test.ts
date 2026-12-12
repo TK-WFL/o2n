@@ -58,6 +58,18 @@ describe('verify は確かめた state だけを使う（#251）', () => {
     expect(logs.join('\n')).toContain('done: 1');
   });
 
+  it('ページ作成後の処理が終わっていないノートがあれば、一覧を出して終了コード 1', async () => {
+    const store = await StateStore.load(vaultPath, 'root-page');
+    await store.setNote('Note.md', { status: 'created', pageId: 'page-1', pageUrl: 'https://www.notion.so/page-1', error: 'リンク解決に失敗' });
+    await store.flush();
+    expect(await verifyCommand(vaultPath)).toBe(1);
+    expect(logs.join('\n')).toContain('未完了のノート (1件');
+    expect(logs.join('\n')).toContain('- Note.md');
+    logs.length = 0;
+    expect(await verifyCommand(vaultPath, { json: true })).toBe(1);
+    expect((JSON.parse(logs.join('\n')) as { incomplete: string[] }).incomplete).toEqual(['Note.md']);
+  });
+
   it('署名鍵のある端末では、署名の無い state を置かれた vault の検証を止める', async () => {
     const ownVault = path.join(testRoot, 'own');
     await fs.mkdir(ownVault);

@@ -8,6 +8,8 @@ export interface VerifySummary {
   counts: Record<NoteState['status'], number>;
   /** vaultにあるがstateに記録の無いノート */
   untracked: string[];
+  /** vaultにあり、ページは作成済みだがリンク解決などの後続処理が終わっていないノート（resume で続きから処理される） */
+  incomplete: string[];
   /** stateに記録があるがvaultから削除されたノート（Notion 上のページは残っている可能性がある、#115） */
   orphaned: Array<{ path: string; pageId?: string; pageUrl?: string }>;
 }
@@ -29,6 +31,19 @@ export function isNotionPageUrl(url: unknown): url is string {
   return host === 'notion.so' || host.endsWith('.notion.so') || host === 'notion.com' || host.endsWith('.notion.com');
 }
 
+/**
+ * ページ作成後の処理（リンク解決・添付）が終わっていないノート。リンク解決に失敗したノートは、resume で
+ * ページを作り直さないよう failed ではなく created のまま残るので、failed の件数だけでは拾えない
+ */
+export function incompleteNotes(state: StateFile, inventory: VaultInventory): string[] {
+  return inventory.notes
+    .filter((n) => {
+      const status = state.notes[n.path]?.status;
+      return status !== undefined && status !== 'done' && status !== 'skipped' && status !== 'failed';
+    })
+    .map((n) => n.path);
+}
+
 export function summarizeState(state: StateFile, inventory: VaultInventory): VerifySummary {
   const counts: VerifySummary['counts'] = { pending: 0, created: 0, linked: 0, attached: 0, done: 0, failed: 0, skipped: 0 };
   for (const s of Object.values(state.notes)) counts[s.status] = (counts[s.status] ?? 0) + 1;
@@ -37,7 +52,7 @@ export function summarizeState(state: StateFile, inventory: VaultInventory): Ver
   const orphaned = Object.entries(state.notes)
     .filter(([p, n]) => !present.has(p) && n.status !== 'skipped')
     .map(([p, n]) => ({ path: p, pageId: n.pageId, pageUrl: isNotionPageUrl(n.pageUrl) ? n.pageUrl : undefined }));
-  return { vaultNoteCount: inventory.notes.length, trackedNoteCount: Object.keys(state.notes).length, counts, untracked, orphaned };
+  return { vaultNoteCount: inventory.notes.length, trackedNoteCount: Object.keys(state.notes).length, counts, untracked, incomplete: incompleteNotes(state, inventory), orphaned };
 }
 
 export type DeepVerifyIssueKind =
