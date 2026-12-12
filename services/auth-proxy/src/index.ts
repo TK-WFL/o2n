@@ -99,6 +99,17 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: securityHeaders('application/json') });
 }
 
+/**
+ * ローカルのコールバックへ戻す 302。URL に引き継ぎコードが入るので、他のレスポンスと同じく
+ * キャッシュさせず、Referer も送らせない（Response.redirect は Location しか付けない）
+ */
+function redirect(location: string): Response {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+  });
+}
+
 function disabled(): Response {
   return json({ error: 'oauth_unavailable', message: PUBLIC_ERROR_MESSAGE }, 503);
 }
@@ -121,6 +132,25 @@ async function callSession<T>(env: Env, state: string, path: string, init?: Requ
   const res = await sessionStub(env, state).fetch(`https://o2n-session${path}`, init);
   if (!res.ok) throw new SessionRequestError(res.status);
   return (await res.json()) as T;
+}
+
+/**
+ * セッション側が意図して返した 4xx（登録済み、見つからない、照合の失敗など）を、そのままの
+ * ステータスで呼び出し元へ返す。以前は一律 500 になり、利用者側の誤りと障害を区別できなかった。
+ * それ以外（セッション側の 5xx や通信の失敗）は呼び出し元の catch で 500 にする
+ */
+const SESSION_CLIENT_ERRORS: Record<number, string> = {
+  400: 'invalid_request',
+  403: 'invalid_grant',
+  404: 'not_found',
+  409: 'session_conflict',
+  413: 'request_too_large',
+};
+
+function sessionClientError(error: unknown): Response | null {
+  if (!(error instanceof SessionRequestError)) return null;
+  const code = SESSION_CLIENT_ERRORS[error.status];
+  return code ? publicError(code, error.status) : null;
 }
 
 function validateState(state: unknown): state is string {
@@ -186,11 +216,17 @@ async function handleSession(request: Request, env: Env): Promise<Response> {
     return publicError('invalid_request', 400);
   }
 
-  await callSession(env, body.state, '/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  try {
+    await callSession(env, body.state, '/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    const response = sessionClientError(error);
+    if (response) return response;
+    throw error;
+  }
   return json({ status: 'registered' });
 }
 
@@ -223,7 +259,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
 
   if (error || !code) {
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'authorization_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'authorization_failed' }));
   }
   if (code.length > 2_048) {
     await cancelSession(env, state);
@@ -245,13 +281,13 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     });
   } catch {
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }));
   }
 
   if (!tokenRes.ok) {
     console.error(`Notion token exchange failed with status ${tokenRes.status}`);
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }));
   }
 
   let tokenData: { access_token?: unknown; workspace_name?: unknown };
@@ -259,7 +295,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     tokenData = (await tokenRes.json()) as typeof tokenData;
   } catch {
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }));
   }
   if (
     typeof tokenData.access_token !== 'string' ||
@@ -270,7 +306,7 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
       (typeof tokenData.workspace_name !== 'string' || tokenData.workspace_name.length > 200))
   ) {
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'token_exchange_failed' }));
   }
 
   let completed: CompleteSessionResponse;
@@ -285,16 +321,15 @@ async function handleCallback(request: Request, env: Env): Promise<Response> {
     });
   } catch {
     await cancelSession(env, state);
-    return Response.redirect(localCallbackUrl(session.port, { state, error: 'session_completion_failed' }), 302);
+    return redirect(localCallbackUrl(session.port, { state, error: 'session_completion_failed' }));
   }
 
-  return Response.redirect(
+  return redirect(
     localCallbackUrl(completed.port, {
       state,
       handoff: completed.handoffCode,
       ...(completed.workspaceName ? { workspaceName: completed.workspaceName } : {}),
     }),
-    302,
   );
 }
 
@@ -321,11 +356,18 @@ async function handleExchange(request: Request, env: Env): Promise<Response> {
     return publicError('invalid_request', 400);
   }
 
-  const exchanged = await callSession<ExchangeResponse>(env, body.state, '/exchange', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ handoffCode: body.handoffCode, sessionSecret: body.sessionSecret } satisfies ExchangeRequest),
-  });
+  let exchanged: ExchangeResponse;
+  try {
+    exchanged = await callSession<ExchangeResponse>(env, body.state, '/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handoffCode: body.handoffCode, sessionSecret: body.sessionSecret } satisfies ExchangeRequest),
+    });
+  } catch (error) {
+    const response = sessionClientError(error);
+    if (response) return response;
+    throw error;
+  }
   return json(exchanged);
 }
 
