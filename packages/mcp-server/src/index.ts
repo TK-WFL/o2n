@@ -37,7 +37,7 @@ import {
 } from '@tk_wfl/o2n-core';
 import { loadOrCreatePlan, savePlan } from './plan-store.js';
 import { MISSING_TOKEN_MESSAGE, notionTokenFor } from './token.js';
-import { cancelJob, getJob, loadJob, MAX_CONCURRENT_JOBS, registerController, releaseController, runningJobCount, setJob } from './jobs.js';
+import { cancelJob, getJob, loadJob, MAX_CONCURRENT_JOBS, registerController, releaseController, releaseStart, reserveStart, runningJobCount, setJob } from './jobs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(await fs.readFile(path.join(__dirname, '..', 'package.json'), 'utf-8')) as { version: string };
@@ -247,18 +247,29 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
   if (runningJobCount() >= MAX_CONCURRENT_JOBS) {
     return `同時に実行できる移行は ${MAX_CONCURRENT_JOBS} 件までです。他の vault の移行が終わるまで待ってください。`;
   }
-  const controller = registerController(resolved);
-
-    const inventory = await scanVault(resolved);
-    const plan = await loadOrCreatePlan(resolved, parentPageId);
+  // 走査と計画の読み込みを待つ間に同じ vault への開始要求が届いても二重に始めないよう、await の前に押さえる
+  if (!reserveStart(resolved)) {
+    return '既に移行の開始処理中です。migration_status で確認してください。';
+  }
+  let inventory: Awaited<ReturnType<typeof scanVault>>;
+  let plan: Awaited<ReturnType<typeof loadOrCreatePlan>>;
+  try {
+    inventory = await scanVault(resolved);
+    plan = await loadOrCreatePlan(resolved, parentPageId);
     // 本実行の state.json はこの parentPageId に結び付く。plan.json が別の値のままだと、parentPageId を
     // 受け取らない resume_migration / `o2n resume` が state と食い違って再開できないので書き戻す（dry-run は上書きしない）
     if (!dryRun && (await loadOrCreatePlan(resolved)).parentPageId !== plan.parentPageId) {
       await savePlan(resolved, plan);
     }
-    const estimateSeconds = Math.ceil((inventory.notes.length + inventory.attachments.length) * 3 * 0.4);
+  } catch (err) {
+    releaseStart(resolved);
+    throw err;
+  }
+  const estimateSeconds = Math.ceil((inventory.notes.length + inventory.attachments.length) * 3 * 0.4);
+  const controller = registerController(resolved);
 
     setJob(resolved, { status: 'running', done: 0, total: inventory.notes.length, currentPath: '', startedAt: Date.now() });
+    releaseStart(resolved);
 
     void (async () => {
       try {
@@ -322,7 +333,7 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
           finishedAt: Date.now(),
         });
       } finally {
-        releaseController(resolved);
+        releaseController(resolved, controller);
       }
     })();
 
@@ -342,22 +353,28 @@ server.tool(
   async ({ requestId, confirmationToken }) => {
     const prepared = preparedMigrations.get(requestId);
     if (!prepared) return errorText('requestId が見つかりません。prepare_migration をやり直してください。');
+    // requestId は1回限り。同じ requestId が同時に届いても二重に実行しないよう、最初の await より前に消す
+    preparedMigrations.delete(requestId);
     if (Date.now() - prepared.createdAt > PREPARE_TTL_MS) {
-      preparedMigrations.delete(requestId);
       return errorText('requestId の有効期限が切れました。prepare_migration をやり直してください。');
     }
     if (!prepared.dryRun) {
       const current = await access();
-      if (!current.writeEnabled) return errorText(`MCPからの本実行は無効です。${WRITE_DISABLED_HINT}`);
-      if (!writeTokenMatches(current, confirmationToken)) return errorText('confirmationToken が一致しないため、本実行を拒否しました。');
+      // 許可や確認フレーズの不備で断った場合は、直してから同じ requestId でやり直せるよう戻す
+      if (!current.writeEnabled) {
+        preparedMigrations.set(requestId, prepared);
+        return errorText(`MCPからの本実行は無効です。${WRITE_DISABLED_HINT}`);
+      }
+      if (!writeTokenMatches(current, confirmationToken)) {
+        preparedMigrations.set(requestId, prepared);
+        return errorText('confirmationToken が一致しないため、本実行を拒否しました。');
+      }
     }
     const inventory = await scanVault(prepared.vaultPath);
     const plan = await loadOrCreatePlan(prepared.vaultPath, prepared.parentPageId);
     if (planHash(plan) !== prepared.planHash || inventory.notes.length !== prepared.noteCount || inventory.attachments.length !== prepared.attachmentCount) {
-      preparedMigrations.delete(requestId);
       return errorText('prepare_migration後に計画またはvault内容が変わったため、実行を拒否しました。prepare_migrationをやり直してください。');
     }
-    preparedMigrations.delete(requestId);
     return text(await startMigrationJob(prepared.vaultPath, prepared.parentPageId, prepared.dryRun));
   },
 );

@@ -17,6 +17,8 @@ export const MAX_CONCURRENT_JOBS = 2;
 
 const jobs = new Map<string, MigrationJob>();
 const controllers = new Map<string, AbortController>();
+/** 開始処理中（vault の走査・計画の読み込み中で、まだ running になっていない）の vault */
+const starting = new Set<string>();
 
 export function getJob(vaultPath: string): MigrationJob | undefined {
   return jobs.get(vaultPath);
@@ -48,7 +50,23 @@ export async function loadJob(vaultPath: string): Promise<MigrationJob | undefin
 }
 
 export function runningJobCount(): number {
-  return [...jobs.values()].filter((j) => j.status === 'running').length;
+  const running = [...jobs.entries()].filter(([, j]) => j.status === 'running').map(([vaultPath]) => vaultPath);
+  return new Set([...running, ...starting]).size;
+}
+
+/**
+ * vault を開始処理中として押さえる。running になる前に await を挟むので、その間に届いた同じ vault への
+ * 開始要求を断れるよう、呼び出し側は最初の await より前に同期的に呼ぶ。既に開始処理中か実行中なら false
+ */
+export function reserveStart(vaultPath: string): boolean {
+  if (starting.has(vaultPath) || jobs.get(vaultPath)?.status === 'running') return false;
+  starting.add(vaultPath);
+  return true;
+}
+
+/** 開始処理が終わった（running になった、または失敗した）ら解放する */
+export function releaseStart(vaultPath: string): void {
+  starting.delete(vaultPath);
 }
 
 export function registerController(vaultPath: string): AbortController {
@@ -64,6 +82,7 @@ export function cancelJob(vaultPath: string): boolean {
   return true;
 }
 
-export function releaseController(vaultPath: string): void {
-  controllers.delete(vaultPath);
+/** 自分が登録した controller だけを外す。同じ vault の別のジョブが登録し直したものは消さない */
+export function releaseController(vaultPath: string, controller: AbortController): void {
+  if (controllers.get(vaultPath) === controller) controllers.delete(vaultPath);
 }

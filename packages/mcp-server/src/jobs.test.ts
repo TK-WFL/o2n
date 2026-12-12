@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cancelJob, getJob, loadJob, registerController, releaseController, runningJobCount, setJob } from './jobs.js';
+import { cancelJob, getJob, loadJob, registerController, releaseController, releaseStart, reserveStart, runningJobCount, setJob } from './jobs.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -32,7 +32,33 @@ describe('MCP ジョブ状態（#117）', () => {
     expect(runningJobCount()).toBeGreaterThanOrEqual(1);
     expect(cancelJob(dir)).toBe(true);
     expect(c.signal.aborted).toBe(true);
-    releaseController(dir);
+    releaseController(dir, c);
     expect(getJob(dir)?.status).toBe('running');
+  });
+
+  it('reserveStart は開始処理中・実行中の vault を二重に押さえさせず、件数にも数える', () => {
+    const before = runningJobCount();
+    expect(reserveStart(dir)).toBe(true);
+    expect(reserveStart(dir)).toBe(false);
+    expect(runningJobCount()).toBe(before + 1);
+    setJob(dir, { status: 'running', done: 0, total: 1, currentPath: '', startedAt: 1 });
+    releaseStart(dir);
+    expect(runningJobCount()).toBe(before + 1);
+    expect(reserveStart(dir)).toBe(false);
+    setJob(dir, { status: 'done', done: 1, total: 1, currentPath: '', startedAt: 1 });
+    expect(reserveStart(dir)).toBe(true);
+    releaseStart(dir);
+  });
+
+  it('releaseController は自分の controller だけを外す', () => {
+    const first = registerController(dir);
+    const second = registerController(dir);
+    setJob(dir, { status: 'running', done: 0, total: 1, currentPath: '', startedAt: 1 });
+    releaseController(dir, first);
+    expect(cancelJob(dir)).toBe(true);
+    expect(second.signal.aborted).toBe(true);
+    expect(first.signal.aborted).toBe(false);
+    releaseController(dir, second);
+    setJob(dir, { status: 'done', done: 1, total: 1, currentPath: '', startedAt: 1 });
   });
 });
