@@ -92,6 +92,11 @@ interface Container {
   kind: 'page' | 'database';
   id: string;
   dataSourceId?: string;
+  /**
+   * 今回の実行でコンテナを作れなかったフォルダ。配下のノートやサブフォルダをルート直下に作ると、
+   * resume でフォルダができても元の場所に残ってしまうため、今回は作らずに次回へ回す
+   */
+  failed?: true;
 }
 
 function folderOf(notePath: string): string {
@@ -270,6 +275,10 @@ async function createFolderContainers(
     if (!parentContainer) {
       parentContainer = { kind: 'page', id: plan.parentPageId };
     }
+    if (parentContainer.failed) {
+      containers.set(folder.folderPath, { kind: 'page', id: '', failed: true });
+      continue;
+    }
     if (parentContainer.kind === 'database') {
       report.push({
         category: 'warning',
@@ -323,7 +332,12 @@ async function createFolderContainers(
         notionId: '',
         error: String(err),
       });
-      report.push({ category: 'warning', path: folder.folderPath, message: `フォルダコンテナ作成に失敗: ${String(err)}` });
+      containers.set(folder.folderPath, { kind: 'page', id: '', failed: true });
+      report.push({
+        category: 'warning',
+        path: folder.folderPath,
+        message: `フォルダコンテナ作成に失敗したため、このフォルダ以下のノートは今回は移行していません（resume で再試行します）: ${String(err)}`,
+      });
     }
   }
 
@@ -362,7 +376,7 @@ async function reconcileMoves(opts: MigratorOptions, containers: Map<string, Con
     const oldFolder = folderOf(oldPath);
     const target = containers.get(newFolder) ?? { kind: 'page' as const, id: plan.parentPageId };
     const oldWasRow = state.getFolder(oldFolder)?.kind === 'database';
-    if (target.kind === 'database' || oldWasRow) continue;
+    if (target.kind === 'database' || target.failed || oldWasRow) continue;
 
     const renamed = basenameNoExt(oldPath) !== basenameNoExt(note.path) && !note.frontmatter.title;
     const message = `"${oldPath}" → "${note.path}": Notion 上の同じページを${newFolder !== oldFolder ? '移動' : ''}${newFolder !== oldFolder && renamed ? '・' : ''}${renamed ? '改名' : ''}しました`;
@@ -423,6 +437,12 @@ async function runPass1(
 
     const folder = folderOf(note.path);
     const container = containers.get(folder) ?? { kind: 'page' as const, id: plan.parentPageId };
+    if (container.failed) {
+      // state は触らない（未着手のまま）。フォルダの警告は createFolderContainers が出している
+      done += 1;
+      onProgress?.(done, total, note.path);
+      return;
+    }
 
     const converted = convertCached(inventory, note, plan.embedMode);
     report.push(...converted.entries);
