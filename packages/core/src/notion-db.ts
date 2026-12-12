@@ -24,6 +24,15 @@ function propertySchema(type: FrontmatterMapping['notionPropertyType']): Record<
 }
 
 /**
+ * データベースのタイトル列のプロパティ名。title 型のマッピングがあればそのキー、無ければ `Name`。
+ * データベースの作成と行の作成が同じ名前を使うよう、ここで一元的に決める（別々に決めていたときは、
+ * `title` を持つノートと持たないノートが混ざると、持たないノートのタイトルがスキーマに無い `Name` に入っていた）
+ */
+function titlePropertyKey(mappings: FrontmatterMapping[]): string {
+  return mappings.find((m) => m.notionPropertyType === 'title')?.key ?? 'Name';
+}
+
+/**
  * §7.2 databaseモード: フォルダをDBとして作成する。
  * §16-4は実ワークスペースで検証済み（2026-07-19）:
  * - parentは `{ type: 'page_id', page_id }` と明示的な type が必須（省略すると400）
@@ -37,14 +46,10 @@ export async function createDatabaseForFolder(
   mappings: FrontmatterMapping[],
 ): Promise<{ databaseId: string; dataSourceId: string }> {
   const properties: Record<string, unknown> = {};
-  let hasTitle = false;
   for (const m of mappings) {
     properties[m.key] = propertySchema(m.notionPropertyType);
-    if (m.notionPropertyType === 'title') hasTitle = true;
   }
-  if (!hasTitle) {
-    properties.Name = propertySchema('title');
-  }
+  properties[titlePropertyKey(mappings)] = propertySchema('title');
 
   const res = await api.createDatabase({
     parent: { type: 'page_id', page_id: parentPageId },
@@ -87,7 +92,7 @@ export function buildRowProperties(
 ): RowProperties {
   const properties: Record<string, unknown> = {};
   const issues: RowPropertyIssue[] = [];
-  let hasTitle = false;
+  const titleKey = titlePropertyKey(mappings);
 
   for (const m of mappings) {
     const value = frontmatter[m.key];
@@ -96,11 +101,12 @@ export function buildRowProperties(
     if (rendered.issue) issues.push({ key: m.key, message: rendered.issue });
     if (rendered.value === undefined) continue;
     properties[m.key] = rendered.value;
-    if (m.notionPropertyType === 'title') hasTitle = true;
   }
 
-  if (!hasTitle) {
-    properties.Name = { title: [{ text: { content: truncateRichText(fallbackTitle, RICH_TEXT_MAX_LENGTH).text } }] };
+  // タイトル列に値が入らなかったノート（title が無い・null）は、同じ列にフォールバックのタイトルを入れる
+  const titleValue = properties[titleKey] as { title?: unknown } | undefined;
+  if (titleValue?.title === undefined) {
+    properties[titleKey] = { title: [{ text: { content: truncateRichText(fallbackTitle, RICH_TEXT_MAX_LENGTH).text } }] };
   }
   return { properties, issues };
 }

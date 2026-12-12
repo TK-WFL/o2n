@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scanVault } from '../scanner.js';
 import { buildFrontmatterMappingsForFolder } from '../property-mapping.js';
-import { buildRowProperties, MULTI_SELECT_MAX_OPTIONS, RICH_TEXT_MAX_LENGTH } from '../notion-db.js';
+import { buildRowProperties, createDatabaseForFolder, MULTI_SELECT_MAX_OPTIONS, RICH_TEXT_MAX_LENGTH } from '../notion-db.js';
+import type { NotionApi } from '../notion-client.js';
 import type { FrontmatterMapping } from '../types.js';
 
 const fixtureVault = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../fixtures/test-vault');
@@ -152,5 +153,38 @@ describe('pageTitle（#140）', () => {
     expect(pageTitle(undefined, 'f')).toBe('f');
     expect(pageTitle({ x: 1 }, 'f')).toBe('f');
     expect(pageTitle('あ'.repeat(2500), 'f')).toHaveLength(2000);
+  });
+});
+
+describe('データベースのタイトル列', () => {
+  /** createDatabase に渡されたスキーマのうち title 型の列名を返す */
+  async function titleColumns(mappings: FrontmatterMapping[]): Promise<{ all: string[]; title: string[] }> {
+    let body: { initial_data_source: { properties: Record<string, Record<string, unknown>> } } | undefined;
+    const api = {
+      createDatabase: async (b: typeof body) => {
+        body = b;
+        return { id: 'db', data_sources: [{ id: 'ds' }] };
+      },
+    } as unknown as NotionApi;
+    await createDatabaseForFolder(api, 'parent', 'Folder', mappings);
+    const props = body!.initial_data_source.properties;
+    return { all: Object.keys(props), title: Object.keys(props).filter((k) => 'title' in props[k]!) };
+  }
+
+  it('title マッピングがあるフォルダで title が無い・null のノートは、同じ title 列にフォールバックタイトルを入れる', async () => {
+    const mappings = [mapping('title', 'title'), mapping('status', 'rich_text')];
+    expect((await titleColumns(mappings)).title).toEqual(['title']);
+    for (const fm of [{ status: 'open' }, { title: null, status: 'open' }]) {
+      const { properties } = buildRowProperties(fm, mappings, 'ファイル名');
+      expect(properties.title).toEqual({ title: [{ text: { content: 'ファイル名' } }] });
+      expect(properties.Name).toBeUndefined();
+    }
+  });
+
+  it('title マッピングが無いフォルダでは、従来通り Name がタイトル列になる', async () => {
+    const mappings = [mapping('Name', 'rich_text')];
+    expect((await titleColumns(mappings)).title).toEqual(['Name']);
+    const { properties } = buildRowProperties({ Name: '本名' }, mappings, 'ファイル名');
+    expect(properties).toEqual({ Name: { title: [{ text: { content: 'ファイル名' } }] } });
   });
 });
