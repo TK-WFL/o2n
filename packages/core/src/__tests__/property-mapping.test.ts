@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFrontmatterMappingsForFolder,
   inferPropertyType,
+  normalizeDateValue,
   splitMultiSelectOverflow,
   truncateRichText,
 } from '../property-mapping.js';
@@ -23,6 +24,9 @@ describe('inferPropertyType: 判定マトリクス', () => {
     ['empty', [null, undefined], 'rich_text'],
     ['nested', [{ a: 1 }], 'rich_text'],
     ['dates', [new Date('2026-01-01')], 'date'],
+    ['spaced', ['2026-08-20 21:41', '2026-08-21'], 'date'],
+    ['typo', ['2026-01-01', '2026-02-31'], 'date'],
+    ['notdate', ['2026-08-20  21:41'], 'rich_text'],
   ] as const)('key=%s values=%j → %s', (key, values, expected) => {
     expect(inferPropertyType(key, [...values])).toBe(expected);
   });
@@ -49,4 +53,26 @@ describe('truncateRichText / splitMultiSelectOverflow', () => {
     expect(truncateRichText('abcdef', 4)).toEqual({ text: 'abcd', truncated: true });
     expect(splitMultiSelectOverflow(['a', 'b', 'c'], 2)).toEqual({ kept: ['a', 'b'], overflow: ['c'] });
   });
+});
+
+describe('normalizeDateValue（Obsidian 1.16 の日付の扱いに合わせる）', () => {
+  it.each([
+    ['2026-08-20', '2026-08-20'],
+    ['2026-08-20T21:41', '2026-08-20T21:41'],
+    ['2026-08-20 21:41', '2026-08-20T21:41'],
+    ['2026-08-20 21:41:05', '2026-08-20T21:41:05'],
+    ['2026-07-18T10:00:00.123Z', '2026-07-18T10:00:00.123Z'],
+    ['2026-07-18 10:00+09:00', '2026-07-18T10:00+09:00'],
+    ['2024-02-29', '2024-02-29'],
+    ['2000-02-29', '2000-02-29'],
+  ])('%s → %s', (input, expected) => {
+    expect(normalizeDateValue(input)).toBe(expected);
+  });
+
+  it.each(['2026-02-31', '2026-02-29', '1900-02-29', '2026-13-01', '2026-00-10', '2026-04-31', '2026-01-00', '2026-08-20 24:00', '2026-08-20 21:60', '2026-08-20 21:41:60', '来週', '2026/08/20', '2026-08-20  21:41'])(
+    '%s は日付として扱わない',
+    (input) => {
+      expect(normalizeDateValue(input)).toBeUndefined();
+    },
+  );
 });

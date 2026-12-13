@@ -1,6 +1,6 @@
 import type { FrontmatterMapping } from './types.js';
 import { committedResourceId, type NotionApi } from './notion-client.js';
-import { splitMultiSelectOverflow, truncateRichText } from './property-mapping.js';
+import { normalizeDateValue, splitMultiSelectOverflow, truncateRichText } from './property-mapping.js';
 
 function propertySchema(type: FrontmatterMapping['notionPropertyType']): Record<string, unknown> {
   switch (type) {
@@ -87,7 +87,6 @@ export const RICH_TEXT_MAX_LENGTH = 2000;
 export const URL_MAX_LENGTH = 2000;
 export const MULTI_SELECT_MAX_OPTIONS = 100;
 
-const DATE_START_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 /**
  * DBモードの行プロパティを組み立てる。Notionの値上限（rich_text/title/url 2000字、
@@ -148,9 +147,10 @@ function renderPropertyValue(
     case 'checkbox':
       return { value: { checkbox: Boolean(value) } };
     case 'date': {
-      const start = value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
-      if (!DATE_START_RE.test(start)) {
-        return { value: undefined, issue: `日付として解釈できないため省略しました（値は本文冒頭のcalloutに保持）: ${start}` };
+      const raw = value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+      const start = normalizeDateValue(raw);
+      if (start === undefined) {
+        return { value: undefined, issue: `日付として解釈できないため省略しました（値は本文冒頭のcalloutに保持）: ${raw}` };
       }
       return { value: { date: { start } } };
     }
