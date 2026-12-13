@@ -182,7 +182,7 @@ jobs:
             --draft
           echo "draft release $tag created (target $GITHUB_SHA)"
       - name: Advance plugin-release branch
-        # Anthropic のプラグインディレクトリはこのブランチを追従する（#165）。plugin/.mcp.json は
+        # Anthropic のプラグインディレクトリはこのブランチを追従する（#165）。plugin/ のスキルは CLI の
         # npm のバージョンを固定しているので、npm 公開が成功した後でだけ進める（main に追従させると、
         # バージョン更新のマージから公開までの間、まだ存在しないバージョンを指すプラグインが配られる）。
         # force=false なので早送りのみ（古いコミットへ戻すことはない）

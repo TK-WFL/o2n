@@ -74,7 +74,7 @@ npx @tk_wfl/o2n-cli verify  <vaultのパス> --deep      # Notion の実ペー�
 
 途中で止まっても `npx @tk_wfl/o2n-cli resume <vaultのパス>` で続きから再開できます。
 
-> 🧑‍💻 **コマンドが苦手な方へ**: Claude のプラグイン（Claude Code / Cowork）か MCP サーバーとして使うと、「この vault を Notion に移行して」と話しかけるだけで進められます → [MCP サーバーとして使う](#-mcp-サーバーとして使う)
+> 🧑‍💻 **コマンドが苦手な方へ**: Claude のプラグイン（Claude Code / Cowork）か MCP サーバーとして使うと、「この vault を Notion に移行して」と話しかけるだけで進められます → [Claude から使う](#-claude-から使うプラグインmcp-サーバー)
 
 ---
 
@@ -91,7 +91,7 @@ npx @tk_wfl/o2n-cli verify  <vaultのパス> --deep      # Notion の実ペー�
 | `login --token` | Notion のトークンを保存（入力は表示されない） | |
 | `logout` | 保存したトークンを削除し、Notion との連携を解除 | |
 | `whoami` | 連携中の Notion ワークスペースを表示 | |
-| `mcp allow <vault>` / `mcp disallow <vault>` | MCP サーバー（プラグイン）が読んでよい vault を保存・取り消し | |
+| `mcp allow <vault>` / `mcp disallow <vault>` | MCP サーバー（o2n-mcp プラグイン）が読んでよい vault を保存・取り消し | |
 | `mcp write on` / `mcp write off` | MCP サーバーからの Notion への書き込みと確認フレーズを保存・解除 | |
 | `mcp status` | 保存された MCP の設定と、実際に使われる設定を表示 | |
 
@@ -148,27 +148,41 @@ npx @tk_wfl/o2n-cli login
 
 ---
 
-## 🤖 MCP サーバーとして使う
+## 🤖 Claude から使う（プラグイン・MCP サーバー）
 
 ### Claude のプラグインとして使う（Claude Code / Cowork）
 
-[`plugin/`](plugin/) は Claude のプラグインです。MCP サーバーの起動設定が入っており、トークンなどは有効化したときに表示される設定画面で入力します。このリポジトリはプラグインのマーケットプレイスにもなっているので、GitHub のリポジトリ名 `TK-WFL/o2n` を指定して追加できます。
+Claude のプラグインは 2 種類あります。このリポジトリはプラグインのマーケットプレイスにもなっているので、GitHub のリポジトリ名 `TK-WFL/o2n` を指定して追加すると、どちらも入れられます。使うのはどちらか一方です。
+
+| プラグイン | 中身 | 使える場所 |
+|---|---|---|
+| **o2n**（[`plugin/`](plugin/)） | MCP サーバーなし。スキルが o2n のコマンドの使い方を Claude に教え、Claude がコマンドを 1 つずつ、あなたの確認を取りながら実行します。プラグインディレクトリに申請しているのはこちらです | Claude Code |
+| **o2n-mcp**（[`plugin-mcp/`](plugin-mcp/)） | MCP サーバー付きの完全版。Claude がツールで操作します。許可した vault しか読まず、書き込みは既定でオフ、本実行には確認フレーズが必要です | Claude Code・Cowork |
 
 **Claude Code** では次を実行します。
 
 ```text
 /plugin marketplace add TK-WFL/o2n
-/plugin install o2n@o2n
+/plugin install o2n@o2n        # MCP なし
+/plugin install o2n-mcp@o2n    # MCP 付きの完全版
 ```
+
+以前の `o2n@o2n` は MCP サーバーを起動していました。MCP のツールを使い続けるには、`/plugin uninstall o2n@o2n` のあと `/plugin install o2n-mcp@o2n` を実行してください。
 
 手元で変更を試すときは、clone したフォルダを直接読み込めます。
 
 ```bash
 git clone https://github.com/TK-WFL/o2n.git
-claude --plugin-dir ./o2n/plugin
+claude --plugin-dir ./o2n/plugin       # o2n-mcp は ./o2n/plugin-mcp
 ```
 
-**Cowork** では、プラグインの追加画面でマーケットプレイスとして `TK-WFL/o2n` を追加し、表示される o2n をインストールします。そのあと、下の「Cowork で使う場合」の設定を保存します。
+#### o2n（MCP なし）
+
+トークンは Claude に渡しません。先に自分のターミナルで `npx @tk_wfl/o2n-cli login --token` を実行して保存しておきます。そのあと「/Users/me/Notes の vault をこの Notion ページに移行して」と頼むと、Claude が走査、計画、dry run、本実行、検証の順にコマンドを実行します。本実行は、dry run の結果を見てあなたが了承してから始まります。Cowork ではコマンドが隔離された環境で動き、ホームフォルダに保存したトークンが見えないので、o2n-mcp を使ってください。何を実行し、読み、書き、送るかは [plugin/README.md](plugin/README.md) にまとめています。
+
+#### o2n-mcp（MCP 付きの完全版）
+
+トークンなどは、有効化したときに表示される設定画面で入力します。**Cowork** では、プラグインの追加画面でマーケットプレイスとして `TK-WFL/o2n` を追加し、表示される o2n-mcp をインストールします。そのあと、下の「Cowork で使う場合」の設定を保存します。
 
 | 設定 | 内容 |
 |---|---|
@@ -178,7 +192,7 @@ claude --plugin-dir ./o2n/plugin
 | Confirmation phrase | 16 文字以上。本実行はこの文字列を Claude が渡したときだけ始まる |
 | Notion requests per second | 1〜10（既定 2） |
 
-プラグインが動くのは、ローカルの MCP サーバーを起動できる Claude Code と Cowork です。claude.ai のチャットはローカルの MCP サーバーを起動しません。
+o2n-mcp が動くのは、ローカルの MCP サーバーを起動できる Claude Code と Cowork です。claude.ai のチャットはローカルの MCP サーバーを起動しません。
 
 **Cowork で使う場合**は設定画面が出ないので、先にターミナルで次を実行して設定を保存します。プラグインの設定が空のときは、MCP サーバーがこの保存内容を使います。
 
@@ -188,7 +202,7 @@ npx @tk_wfl/o2n-cli mcp allow <vaultのパス>  # 読んでよい vault
 npx @tk_wfl/o2n-cli mcp write on            # 本実行したいとき。確認フレーズを設定
 ```
 
-`mcp allow` と `mcp write on` はターミナルで直接実行したときだけ受け付けます（Claude がツール経由で自分に権限を与えられないようにするため）。保存先は `~/.o2n/mcp-settings.json`（パーミッション 600）です。何を読み・書き・送るかは [plugin/README.md](plugin/README.md) にまとめています。
+`mcp allow` と `mcp write on` はターミナルで直接実行したときだけ受け付けます（Claude がツール経由で自分に権限を与えられないようにするため）。保存先は `~/.o2n/mcp-settings.json`（パーミッション 600）です。何を読み・書き・送るかは [plugin-mcp/README.md](plugin-mcp/README.md) にまとめています。
 
 ### MCP 設定に直接登録する
 
@@ -303,7 +317,8 @@ packages/
   core/          # scanner / planner / converter / migrator / state / notion / report
   cli/           # o2n コマンド（core の薄いラッパー）
   mcp-server/    # stdio MCP サーバー（core の薄いラッパー）
-plugin/        # Claude のプラグイン（MCP サーバーの起動設定と設定項目）
+plugin/        # Claude のプラグイン o2n（MCP なし。CLI を呼ぶスキル）。プラグインディレクトリに申請している版
+plugin-mcp/    # Claude のプラグイン o2n-mcp（MCP サーバーの起動設定と設定項目）
 services/
   auth-proxy/    # `o2n login` 用の OAuth コード交換代理（Cloudflare Worker）
 fixtures/test-vault/  # 全構文網羅のテスト用 vault

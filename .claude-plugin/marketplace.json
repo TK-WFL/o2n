@@ -11,8 +11,16 @@
     {
       "name": "o2n",
       "source": "./plugin",
-      "description": "Migrate an Obsidian vault into Notion from a conversation: keeps folders, wikilinks, frontmatter, Dataview fields and attachments, with a dry run first and resumable runs.",
+      "description": "Migrate an Obsidian vault into Notion from a conversation in Claude Code: Claude runs the o2n command-line tool for you, keeping folders, wikilinks, frontmatter, Dataview fields and attachments, with a dry run first and resumable runs.",
       "homepage": "https://github.com/TK-WFL/o2n#readme",
+      "repository": "https://github.com/TK-WFL/o2n",
+      "license": "MIT"
+    },
+    {
+      "name": "o2n-mcp",
+      "source": "./plugin-mcp",
+      "description": "Migrate an Obsidian vault into Notion from a conversation through a local MCP server: keeps folders, wikilinks, frontmatter, Dataview fields and attachments, with a dry run first and resumable runs.",
+      "homepage": "https://github.com/TK-WFL/o2n/tree/main/plugin-mcp#readme",
       "repository": "https://github.com/TK-WFL/o2n",
       "license": "MIT"
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Claude プラグインが起動する MCP サーバーを、Claude Code と同じ形で起動して確かめる。
+// MCP 付きの Claude プラグイン（plugin-mcp/、o2n-mcp）が起動する MCP サーバーを、Claude Code と同じ形で起動して確かめる。
 //
-// plugin/.mcp.json の command と args（${CLAUDE_PLUGIN_ROOT} は plugin/ に置き換える）で
+// plugin-mcp/.mcp.json の command と args（${CLAUDE_PLUGIN_ROOT} は plugin-mcp/ に置き換える）で
 // サーバーを起動し、initialize と tools/list に応答することを確かめる。npx は固定したバージョンを
 // npm から取得するので、そのバージョンがまだ公開されていなければ失敗する。
 import { spawn } from 'node:child_process';
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pluginRoot = path.join(repoRoot, 'plugin');
+const pluginRoot = path.join(repoRoot, 'plugin-mcp');
 const mcp = JSON.parse(await fs.readFile(path.join(pluginRoot, '.mcp.json'), 'utf-8'));
 const server = mcp.mcpServers.o2n;
 const args = server.args.map((a) => a.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot));

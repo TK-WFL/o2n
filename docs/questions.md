@@ -310,3 +310,14 @@ Claude のプラグインディレクトリに 0.7.3 を申請したところ、
 - ロックファイルからのインストールは Verified 組織でないと受け付けられないので、#259 で npx 起動に戻し、`plugin/` にロックファイルを置かないことをテストで確かめるようにした。Verified 組織になった場合も、起動は npx の完全なバージョン指定のままにする。
 - 「Package launcher without an exact version」はプラグインの README と `plugin.json` の説明にあるバージョンなしの `npx @tk_wfl/...` が原因と考え、すべてプラグインと同じバージョンで書くようにした（テストで確かめる）。
 - Verified 組織になる条件・申請手続きは公開されていない（2026-11-14 時点）。開発者ポータルの Get help / Contact Anthropic か directory@anthropic.com で問い合わせる。
+
+## 26. 申請するプラグイン（plugin/）は MCP サーバーを持たず、MCP 付きの完全版は plugin-mcp/ で配る（#317、2026-12-14）
+
+0.8.1 のコミットでも、プラグインディレクトリの Blocking は `plugin/.mcp.json` の 2 件だった。以前からの「Local MCP servers accepted only from Verified organizations」に加えて、それまで警告だった「Runs a pinned npx or uvx package」も Blocking（このバージョンは止まる）になった。
+
+- Verified 組織になる見込みが立たないので、申請中のパスとブランチ（`plugin-release` の `plugin`）はそのままにして、`plugin/`（o2n）から `.mcp.json` と `userConfig` を外した。代わりにスキル `migrate-vault` が、`npx -y @tk_wfl/o2n-cli@<version>` のコマンドを 1 つずつ実行するよう Claude に教える。
+- ディレクトリの公開チェックリストでは、パッケージランチャーの審査対象は MCP サーバー・フック・スクリプトのコマンドと、スキルやコマンドの `` !`…` `` 行で、「SKILL.md が Claude に実行を指示するだけのもの」は対象外とされている。そのため `plugin/` にはフック・スクリプト・`` !`…` ``・`allowed-tools` の事前許可を置かず、テストで確かめる。コマンドは毎回 Claude Code の確認を通る。
+- MCP サーバーが持っていた歯止め（許可 vault、書き込みの既定オフ、確認フレーズ）は o2n には無い。代わりにスキルで、トークンを扱わないこと、dry run の結果を見せて利用者が了承するまで本実行しないことを指示している。
+- MCP 付きの完全版は `plugin-mcp/`（o2n-mcp）に移し、マーケットプレイス（`TK-WFL/o2n`）から引き続き配る。以前の `o2n@o2n` 利用者は、MCP のツールを使い続けるには o2n-mcp を入れ直す必要がある（README に記載）。
+- Cowork ではコマンドが隔離された環境で動き、`~/.o2n` に保存したトークンが見えないため、o2n ではなく o2n-mcp を案内する。
+- Claude Code 2.1.346 の `claude plugin validate` では、`plugin/` も `plugin-mcp/` も「These checks found nothing to report」。ただしこれはディレクトリの審査の一部だけで、Verified 組織の規則は含まない。

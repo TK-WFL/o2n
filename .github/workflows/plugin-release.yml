@@ -1,10 +1,11 @@
 name: Release Claude plugin
 
-# Anthropic のプラグインディレクトリは plugin-release ブランチを追従する（#165）。
+# Anthropic のプラグインディレクトリは plugin-release ブランチの plugin/（o2n、MCP なし）を追従する（#165, #317）。
 # 通常は Publish npm packages が公開後に進める。リリースを伴わずに plugin/ だけを変えたときは、
-# main にマージした後でこのワークフローを実行する（#259）。plugin/.mcp.json の npx が固定した
-# バージョンで MCP サーバーが起動することを確かめてから（npm にないバージョンなら失敗する）、
-# plugin-release を main のコミットへ早送りする。
+# main にマージした後でこのワークフローを実行する（#259）。plugin/ のスキルが固定したバージョンで
+# CLI が、plugin-mcp/.mcp.json が固定したバージョンで MCP サーバーが起動することを確かめてから
+# （npm にないバージョンなら失敗する）、plugin-release を main のコミットへ早送りする。
+# plugin-mcp/（o2n-mcp）はマーケットプレイスから配るので、main にマージした時点で利用者に届く。
 
 on:
   workflow_dispatch:
@@ -30,7 +31,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - name: Start the plugin's MCP server
+      - name: Start the CLI pinned in the plugin's skill
+        run: node scripts/smoke-plugin-cli.mjs
+      - name: Start the MCP server of plugin-mcp
         run: node scripts/smoke-plugin-server.mjs
 
   advance:
