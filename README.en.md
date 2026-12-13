@@ -250,6 +250,7 @@ Register `npx -y @tk_wfl/o2n-mcp-server` in the MCP settings of Claude Desktop /
 | `[[note#^id]]` | Link to the top of the page (Notion has no block references; recorded in the report) |
 | `![[note]]` `![[note#heading]]` | Link by default. `--embed-mode inline` expands the body (cycles and depth > 2 fall back to a link) |
 | `![[image.png\|300]]` `![fig](img/a.png)` `[doc](a.pdf)` `[[sheet.xlsx]]` | Uploaded and placed as image / PDF / audio / video / file blocks. Any format such as docx, xlsx, pptx, zip or csv (types Notion rejects are reported) |
+| `![alt](https://…)` (external image URL) | Image block (not downloaded). Images inside lists, quotes, tables or headings, and linked images, can't be image blocks in Notion, so they become links and are reported |
 | `[text](note.md#heading)` | Resolved like a wikilink (`.MD` too) |
 | frontmatter | page_tree: leading metadata callout / database: properties (title, rich_text, number, checkbox, date, multi_select, url) |
 | `icon` `cover` `banner` | Page icon (emoji, URL, vault image) and cover (URL, vault image) |
@@ -259,9 +260,9 @@ Register `npx -y @tk_wfl/o2n-mcp-server` in the MCP settings of Claude Desktop /
 | `==text==` `==🔴text==` | Highlight (colored highlights keep their color) |
 | `- [ ]` `- [x]` | To-do. `[/]` `[-]` etc. are normalized to unchecked with the original marker kept in the text |
 | `#` … `####` | Headings (h5/h6 are downgraded to h4 and recorded) |
-| Math `$…$` `$$…$$`, mermaid | Passed through |
+| Math `$…$` `$$…$$`, mermaid | Passed through (a one-line `$$…$$` also becomes an equation block) |
 | `%% comments %%` `<!-- comments -->` | Removed (even across code blocks) |
-| `[^1]` footnotes, `^[inline footnotes]` | Expanded inline |
+| `[^1]` footnotes, `^[inline footnotes]` | Expanded inline (references without a definition and unused definitions stay as text) |
 | Trailing block IDs `^abc123` | Removed (hidden in Obsidian too) |
 | Inline code and code blocks | Left untouched |
 | Excalidraw notes | Migrated as the exported image (`.png` / `.svg`) when one exists, otherwise skipped |

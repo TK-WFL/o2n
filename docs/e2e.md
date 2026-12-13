@@ -75,7 +75,7 @@ node packages/cli/dist/index.js report fixtures/test-vault
 
 - マルチパートアップロード（20 MiB 超）の実機確認（`/complete` 呼び出しは #65 で実装済み）
 - 見出し h5/h6 が Notion 側でどう扱われるか（#73）
-- `<details>` 内に `<callout>` を入れられるか（#75）
+- markdown v2（`markdown_version: "v2"`）での実移行と `verify --deep`（docs/questions.md §27）
 
 ### 7. MCPサーバーの動作確認
 

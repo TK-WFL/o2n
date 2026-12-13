@@ -125,16 +125,16 @@ describe('convertNote §6 変換表', () => {
     expect(convertNote('> [!faq]\n> b', ctx()).markdown).toContain('**Faq**<br>b');
   });
 
-  it('折りたたみ callout（[!type]-）は Notion のトグル（複数行 <details>）に変換され、本文は callout として保持される', () => {
+  it('折りたたみ callout（[!type]-）は Notion のトグル（markdown v2 の <toggle>）に変換され、本文は callout として保持される', () => {
     const result = convertNote('> [!note]- 折りたたみ\n> 本文1\n> 本文2', ctx());
     expect(result.markdown).toBe(
-      '<details>\n<summary>**折りたたみ**</summary>\n<callout icon="💡" color="blue_bg">本文1<br>本文2</callout>\n</details>',
+      '<toggle>\n**折りたたみ**\n\n<callout icon="💡" color="blue_bg">本文1<br>本文2</callout>\n</toggle>',
     );
     expect(result.entries.some((e) => e.category === 'downgraded')).toBe(false);
   });
 
   it('折りたたみ callout の本文が無い場合は summary のみのトグルになる', () => {
-    expect(convertNote('> [!note]- タイトルだけ', ctx()).markdown).toBe('<details>\n<summary>**タイトルだけ**</summary>\n</details>');
+    expect(convertNote('> [!note]- タイトルだけ', ctx()).markdown).toBe('<toggle>\n**タイトルだけ**\n</toggle>');
   });
 
   it('既定で開く callout（[!type]+）は通常の callout のまま', () => {
@@ -143,7 +143,7 @@ describe('convertNote §6 変換表', () => {
 
   it('折りたたみ callout の前後の行は影響を受けない', () => {
     const result = convertNote('前\n> [!warning]- W\n> b\n後', ctx());
-    expect(result.markdown).toBe('前\n<details>\n<summary>**W**</summary>\n<callout icon="⚠️" color="orange_bg">b</callout>\n</details>\n後');
+    expect(result.markdown).toBe('前\n<toggle>\n**W**\n\n<callout icon="⚠️" color="orange_bg">b</callout>\n</toggle>\n後');
   });
 
   it('h5/h6 は h4 に正規化され、1ノート1件の downgraded として報告される（#73）', () => {
@@ -199,7 +199,7 @@ describe('convertNote §6 変換表', () => {
     expect(result.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**T**<br>b</callout>');
     expect(result.entries).toHaveLength(0);
     expect(convertNote('> [!warning|wide]- 閉じる\n> b', ctx()).markdown).toBe(
-      '<details>\n<summary>**閉じる**</summary>\n<callout icon="⚠️" color="orange_bg">b</callout>\n</details>',
+      '<toggle>\n**閉じる**\n\n<callout icon="⚠️" color="orange_bg">b</callout>\n</toggle>',
     );
   });
 
@@ -465,9 +465,9 @@ describe('callout 内のコードブロックとネスト（#104, #110）', () =
     );
   });
 
-  it('折りたたみ callout の本文にコードがある場合も details 内で複数行形式になる', () => {
+  it('折りたたみ callout の本文にコードがある場合も toggle 内で複数行形式になる', () => {
     const r = convertNote('> [!note]- F\n> ```\n> x\n> ```', ctx());
-    expect(r.markdown).toBe('<details>\n<summary>**F**</summary>\n<callout icon="💡" color="blue_bg">\n```\nx\n```\n</callout>\n</details>');
+    expect(r.markdown).toBe('<toggle>\n**F**\n\n<callout icon="💡" color="blue_bg">\n```\nx\n```\n</callout>\n</toggle>');
   });
 
   it('引用ブロック内の ``` は通常のコードブロックとして扱わない（callout の外側は影響なし）', () => {
@@ -550,10 +550,10 @@ describe('HTML コメントと取りこぼし記法（#137, #141）', () => {
     expect(convertNote('[^n]: 注記\n\n```\ncode\n```\n\n本文[^n]', ctx()).markdown).toBe('\n\n```\ncode\n```\n\n本文 (注記)');
   });
 
-  it('どこからも参照されない脚注定義は本文に残す', () => {
-    expect(convertNote('本文\n\n[^1]: 参照の無い注記\n    続き\n', ctx()).markdown).toBe('本文\n\n[^1]: 参照の無い注記\n    続き\n');
-    // 参照がコードブロック内にしか無い場合も定義の文章は消えない
-    expect(convertNote('```\nx[^1]\n```\n\n[^1]: 注記\n', ctx()).markdown).toBe('```\nx[^1]\n```\n\n[^1]: 注記\n');
+  it('どこからも参照されない脚注定義は本文に文字として残す（markdown v2 は [^…] を出典として読むのでエスケープする）', () => {
+    expect(convertNote('本文\n\n[^1]: 参照の無い注記\n    続き\n', ctx()).markdown).toBe('本文\n\n\\[^1]: 参照の無い注記\n    続き\n');
+    // 参照がコードブロック内にしか無い場合も定義の文章は消えない（コードブロックの中はエスケープしない）
+    expect(convertNote('```\nx[^1]\n```\n\n[^1]: 注記\n', ctx()).markdown).toBe('```\nx[^1]\n```\n\n\\[^1]: 注記\n');
   });
 
   it('インライン脚注と複数行脚注を文中展開する', () => {
@@ -634,5 +634,75 @@ describe('Object.prototype と同名の callout 種別', () => {
     const r = convertNote('> [!constructor] t\n> body', ctx());
     expect(r.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**t**<br>body</callout>');
     expect(r.entries.some((e) => e.message.includes('未知のcallout種別 "constructor"'))).toBe(true);
+  });
+});
+
+describe('markdown v2 で独立させるブロック（docs/questions.md §27）', () => {
+  const img = (n: string) => `![${n}](https://example.com/${n}.png)`;
+  const noFile = ctx({ resolveAttachment: () => null });
+
+  it('段落の中の外部画像は、前の文・画像・後ろの文に分ける（前の文は前の行と、後ろの文は次の行と同じ段落のまま）', () => {
+    const r = convertNote(`A\nB ${img('x')} C\nD`, noFile);
+    expect(r.markdown).toBe(`A\nB\n\n${img('x')}\n\nC\nD`);
+    expect(r.entries).toHaveLength(0);
+  });
+
+  it('画像だけの行は前後に空行を入れ、同じ行の画像どうしも分ける', () => {
+    expect(convertNote(`前\n${img('a')} ${img('b')}\n後`, noFile).markdown).toBe(`前\n\n${img('a')}\n\n${img('b')}\n\n後`);
+    // 本文の先頭・末尾やコードブロックの隣には空行を足さない
+    expect(convertNote(img('a'), noFile).markdown).toBe(img('a'));
+    expect(convertNote(`\`\`\`\nx\n\`\`\`\n${img('a')}\n`, noFile).markdown).toBe(`\`\`\`\nx\n\`\`\`\n${img('a')}\n`);
+  });
+
+  it('リスト・引用・表・見出しの中の外部画像とリンク付きの画像はリンクにし、件数を降格として報告する', () => {
+    const r = convertNote(`- 項目 ${img('a')}\n> ${img('b')}\n| ${img('c')} |\n## ${img('d')}\n[${img('e')}](https://example.com)`, noFile);
+    expect(r.markdown).toBe(
+      '- 項目 [a](https://example.com/a.png)\n> [b](https://example.com/b.png)\n| [c](https://example.com/c.png) |\n## [d](https://example.com/d.png)\n[e](https://example.com)',
+    );
+    expect(r.entries.filter((e) => e.category === 'downgraded').map((e) => e.message)).toEqual([
+      '画像 5 件はリスト・引用・表・見出しなどの中にあり Notion の画像ブロックにできないため、リンクにしました',
+    ]);
+    // alt が空ならリンクの文字は URL
+    expect(convertNote('- ![](https://example.com/a.png)', noFile).markdown).toBe('- [https://example.com/a.png](https://example.com/a.png)');
+  });
+
+  it('インラインコードとコードブロックの中の画像の記法はそのまま', () => {
+    expect(convertNote(`文 \`${img('a')}\` 文`, noFile).markdown).toBe(`文 \`${img('a')}\` 文`);
+    expect(convertNote(`\`\`\`md\n- ${img('a')}\n\`\`\``, noFile).markdown).toBe(`\`\`\`md\n- ${img('a')}\n\`\`\``);
+  });
+
+  it('添付のプレースホルダーだけの行は前後の文と別のブロックにする（Pass3 が添付を元の位置に入れられるように）', () => {
+    expect(convertNote('前の行\n![[pic.png]]\n次の行', ctx()).markdown).toBe('前の行\n\n⟦o2n-file-0⟧\n\n次の行');
+    // 文中の添付リンクは文と一緒のまま
+    expect(convertNote('資料は [[pic.png]] です', ctx()).markdown).toBe('資料は pic.png⟦o2n-file-0⟧ です');
+  });
+
+  it('1 行に書いた $$…$$ は複数行の数式ブロックにする', () => {
+    expect(convertNote('前\n$$E = mc^2$$\n後', noFile).markdown).toBe('前\n\n$$\nE = mc^2\n$$\n\n後');
+    expect(convertNote('文中の $x$ と $$y$$ はそのまま', noFile).markdown).toBe('文中の $x$ と $$y$$ はそのまま');
+  });
+
+  it('callout の本文の画像だけの行は、複数行形式の子ブロックにする', () => {
+    const r = convertNote(`> [!note] T\n> 本文\n> ${img('a')}\n> 続き`, noFile);
+    expect(r.markdown).toBe(`<callout icon="💡" color="blue_bg">\n**T**\n本文\n\n${img('a')}\n\n続き\n</callout>`);
+    // 文の途中の画像は 1 行形式の中なのでリンク
+    expect(convertNote(`> [!note] T\n> 本文 ${img('a')}`, noFile).markdown).toBe(
+      '<callout icon="💡" color="blue_bg">**T**<br>本文 [a](https://example.com/a.png)</callout>',
+    );
+  });
+
+  it('見つからない画像は文字として残し、脚注の参照・定義の残りは [^ をエスケープする', () => {
+    expect(convertNote('文 ![a](無い.png) 文', noFile).markdown).toBe('文 !\\[a\\](無い.png) 文');
+    expect(convertNote('定義の無い参照[^9]', noFile).markdown).toBe('定義の無い参照\\[^9]');
+    // 2 回目の変換（埋め込み先の本文が展開元でもう一度通る）で二重にエスケープしない
+    const embedded = convertNote('![[Inner]]', {
+      ...noFile,
+      embedMode: 'inline',
+      resolveNoteLink: () => 'Inner.md',
+      readNote: () => `参照[^9] と ${img('a')}\n- ${img('b')}`,
+      contextFor: () => noFile,
+    });
+    expect(embedded.markdown).toContain('参照\\[^9] と\n\n![a](https://example.com/a.png)\n\n- [b](https://example.com/b.png)');
+    expect(embedded.markdown).not.toContain('\\\\[^9]');
   });
 });

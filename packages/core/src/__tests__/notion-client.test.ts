@@ -31,6 +31,22 @@ function client(fetchImpl: typeof fetch, retry = { maxRetries: 3, initialDelayMs
   return new NotionClient({ token: 'tok', fetchImpl, retry, rateLimit: { concurrency: 5, interval: 10, intervalCap: 5 } });
 }
 
+describe('NotionApi: markdown v2（docs/questions.md §27）', () => {
+  it('本文のあるページ作成・本文の更新・取得に markdown_version v2 を付け、本文の無いページ作成には付けない', async () => {
+    const { fetchImpl, calls } = fetchSequence([() => json({ id: 'p', url: 'u', markdown: '' })]);
+    const api = new NotionApi(client(fetchImpl));
+    await api.createPageMarkdown({ parent: { page_id: 'root' }, markdown: '# a', properties: {} });
+    await api.createPageMarkdown({ parent: { page_id: 'root' }, properties: {} });
+    await api.updatePageMarkdown('11111111-1111-1111-1111-111111111111', { type: 'insert_content', insert_content: { content: 'x', position: { type: 'end' } } });
+    await api.getPageMarkdown('11111111-1111-1111-1111-111111111111');
+    expect(JSON.parse(calls[0]!.body!)).toMatchObject({ markdown: '# a', markdown_version: 'v2' });
+    expect(JSON.parse(calls[1]!.body!)).not.toHaveProperty('markdown_version');
+    expect(JSON.parse(calls[2]!.body!)).toEqual({ type: 'insert_content', insert_content: { content: 'x', position: { type: 'end' } }, markdown_version: 'v2' });
+    expect(calls[3]!.method).toBe('GET');
+    expect(calls[3]!.url).toBe('https://api.notion.com/v1/pages/11111111-1111-1111-1111-111111111111/markdown?markdown_version=v2');
+  });
+});
+
 describe('NotionClient: リクエスト構築', () => {
   it('Authorization / Notion-Version / Content-Type を付け、query を組み立てる', async () => {
     const { fetchImpl, calls } = fetchSequence([() => json({ ok: true })]);

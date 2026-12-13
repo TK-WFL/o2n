@@ -322,3 +322,23 @@ Claude のプラグインディレクトリに 0.7.3 を申請したところ、
 - Cowork ではコマンドが隔離された環境で動き、`~/.o2n` に保存したトークンが見えないため、o2n ではなく o2n-mcp を案内する。
 - Claude Code 2.1.346 の `claude plugin validate` では、`plugin/` も `plugin-mcp/` も「These checks found nothing to report」。ただしこれはディレクトリの審査の一部だけで、Verified 組織の規則は含まない。
 - #318 をマージして再スキャンした 5e3a35c では、上の Blocking 2 件は解消し（6 件 fixed）、代わりに「Plugin text adds a server the plugin does not declare」が出た。`plugin/` の README とスキルに o2n-mcp の場所（`plugin-mcp/` へのリンク）と入れ方を書いていたため。別のプラグインにあるサーバーは「名前だけを書き、アドレスと入れ方は書かない」よう求められるので、#319 で o2n-mcp は名前とリポジトリの README へのリンクだけで案内し、入れ方はリポジトリの README と `plugin-mcp/README.md` だけに書くようにした（テストで確かめる）。
+
+## 27. markdown は Notion-flavored Markdown（v2）で読み書きする（Notion MCP で確認、2026-12-13）
+
+Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version 2026-12-01 で既定を v2 にした。v1 はすべてのバージョンで廃止される予定で、日付は 3 か月以上前に告知される（[移行ガイド](https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown)）。o2n は Notion-Version 2026-03-11 のまま、ページの作成（`POST /pages` の markdown）・本文の更新（`PATCH .../markdown`）・取得（`GET .../markdown`）に `markdown_version: "v2"` を付ける。
+
+v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）でテスト用ページに書いて確かめた。REST API で `markdown_version: "v2"` を付けた実移行の確認はまだ（下の「未確認」）。
+
+- 単一の改行は同じブロックの中の改行（`<br />`）になる。v1 は 1 行が 1 ブロックだった。段落・引用・リスト項目の続きの行が 1 つのブロックにまとまるのは Obsidian の表示と同じなので、そのままにした。
+- 画像を文と同じ段落に置くと 400（`Markdown errors blocked parsing`）になり、ページの作成ごと失敗する。リスト項目の中、1 行の `<callout>` の中、画像の行の直前・直後に空行の無い文も同じ。引用の中の画像だけの行と、複数行の `<callout>` の中で空行に挟んだ画像は通る。o2n は段落の画像を前後に空行を入れて独立させ、リスト・引用・表・見出し・1 行の callout の中の画像とリンク付きの画像はリンクにする（降格として報告）。callout の本文に画像だけの行があれば複数行形式にする。
+- 画像だけの行の `![a](x.png)`（相対パス）は、中身の無い画像ブロック（`<image>a</image>`）になる。見つからなかった画像は `!\[a\](x.png)` と文字にして残す。
+- 添付のプレースホルダーだけの行も前後の文と同じ段落になる。Pass3 は添付をそのブロックの後ろに入れるので、前後に空行を入れて独立させる（v1 と同じ位置になる）。
+- `<details><summary>…</summary>…</details>` はトグルに変換されるが `deprecated_tag` の警告になる。v2 は `<toggle>`、次の行がタイトル、空行の後に子ブロック。リスト項目の中で字下げしたトグルと、その中の callout も子ブロックになる。
+- `<mention-page url="…"/>` も変換されるが非推奨。v2 は `<mention url="…"/>`（表示はページのタイトル）。
+- `[^…]` は出典として読まれる。`本文[^1]` は「1」へのリンクになり、定義の行 `[^1]: 注記` は中身ごと消える。o2n は展開しなかった脚注の参照・定義を `\[^1]` と文字にする。
+- `[a](missing.md)` は https://missing.md へのリンクになる。文中の `missing.md` のようなドメインに見える文字も http://missing.md へのリンクになる（エスケープした `\[a\](missing.md)` でも `missing.md` の部分はリンクになる）。解決できなかったリンクの元の表記は `[`・`]`・`_`・`*` などをエスケープして文字として残す。
+- `$$E = mc^2$$` を 1 行で書くと数式ブロックにならない。`$$`・数式・`$$` の 3 行にする。文中の `$5 と $10` は文字のまま、`$E = mc^2$` はインラインの数式になる（v1 は文字のままだった）。
+- 1 行の `<callout …>**T**<br>本文</callout>`、v1 の複数行形式の `<callout>`（子にコードブロック・入れ子の callout）、`<span color="yellow_bg">`、タブで字下げしたリストの入れ子、GFM の表は v1 と同じに読まれ、警告も出ない。コードブロック・表・見出し・callout・トグル・リスト・引用・数式ブロックは、直前の文との間に空行が無くても別のブロックになる。表の直後の空行の無い行は表の行になる（GFM・Obsidian と同じ）。
+- `<sup>` `<div>` は取り除かれ中身は残る、`<mark>` は黄色のハイライト、`<kbd>` はインラインコードになる（`html_tag_autofix`）。`<iframe>` や `<foo>` は文字のまま残る（`unsupported_tag`）。HTML コメント `<!-- -->` は文字として残る（o2n は変換時に消している）。4 スペースで字下げしたコードは段落になる。
+- `update_content` で一致しなかった `old_str` は `warnings` に `{"code":"no_match","message":"No matches found for …"}` として返る（#337 で報告に出している）。
+- 未確認: REST API での実移行（`markdown_version: "v2"` を付けた `POST /pages` と分割した本文の `insert_content`）、`GET .../markdown?markdown_version=v2` でアップロードした画像・ファイルがどう出るか（`verify --deep` の添付の数え方は `![…](`・`<image`・`<file` などを数える）。docs/e2e.md の手順で確かめる。

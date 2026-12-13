@@ -41,6 +41,14 @@ describe('splitMarkdownUnits', () => {
     expect(units[0]).toBe('<callout icon="ℹ️" color="gray_bg">k: v<br>\n\nx</callout>\n\n');
     expect(units[1]).toBe('| a | b |\n|---|---|\n| 1 | 2 |\n\n');
   });
+
+  it('<toggle> と入れ子の <callout> は、対応する閉じタグまで 1 ユニットになる（中の空行で切らない）', () => {
+    const toggle = '<toggle>\n**T**\n\n<callout icon="💡" color="blue_bg">\n**外**\n<callout icon="🔥" color="green_bg">\nx\n```\ny\n```\n</callout>\n\n続き\n</callout>\n</toggle>\n\n';
+    const units = splitMarkdownUnits(`${toggle}after`);
+    expect(units).toEqual([toggle, 'after']);
+    const nested = '<callout icon="💡" color="blue_bg">\n**外**\n<callout icon="🔥" color="green_bg">内</callout>\n\n![x](https://example.com/a.png)\n\n</callout>\n';
+    expect(splitMarkdownUnits(`${nested}tail`)).toEqual([nested, 'tail']);
+  });
 });
 
 describe('splitMarkdownForPayload（#68）', () => {
@@ -128,6 +136,11 @@ describe('buildFrontmatterMetaCallout', () => {
       n: 3,
     });
     expect(md).toBe('<callout icon="ℹ️" color="gray_bg">d: 2026-01-02<br>tags: a, b<br>nested: {"k":1}<br>s: str<br>n: 3</callout>\n\n');
+  });
+  it('値の中の画像の記法は文字にする（markdown v2 は 1 行の callout の中の画像を 400 にする）', () => {
+    expect(buildFrontmatterMetaCallout({ image: '![a](https://example.com/a.png)', link: '[[Note]]' })).toBe(
+      '<callout icon="ℹ️" color="gray_bg">image: !\\[a](https://example.com/a.png)<br>link: [[Note]]</callout>\n\n',
+    );
   });
 });
 

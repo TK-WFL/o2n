@@ -51,8 +51,8 @@ describe('ページメンションと見出しリンク（#142, #143）', () => 
   it('ノート名そのままのリンクはメンション、表示名・別名経由は URL リンク', async () => {
     const { updates, state } = await linkUpdates();
     const t = state.getNote('Target.md')!;
-    expect(updates[0]).toBe(`<mention-page url="${t.pageUrl}"/>`);
-    expect(updates[1]).toBe(`<mention-page url="${t.pageUrl}"/>`); // 大文字小文字違いもノート名
+    expect(updates[0]).toBe(`<mention url="${t.pageUrl}"/>`);
+    expect(updates[1]).toBe(`<mention url="${t.pageUrl}"/>`); // 大文字小文字違いもノート名
     expect(updates[2]).toBe(`[表示名](${t.pageUrl})`);
     expect(updates[3]).toBe(`[別名](${t.pageUrl})`);
   });

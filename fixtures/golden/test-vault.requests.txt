@@ -54,7 +54,8 @@
 {
   "parent": {"page_id":"root-page"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Callouts"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Callouts"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # Callout全type網羅
@@ -78,7 +79,8 @@
 {
   "parent": {"page_id":"root-page"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Frontmatter All Types"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Frontmatter All Types"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: Frontmatter All Types<br>count: 42<br>active: true<br>inactive: false<br>created: 2026-01-01<br>updated: 2026-07-18T10:00:00Z<br>tags: alpha, beta, gamma<br>url: https://example.com/page<br>nested: {"key":"value","list":[1,2]}<br>longtext: ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ</callout>
@@ -93,7 +95,8 @@
 {
   "parent": {"page_id":"root-page"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Note A"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Note A"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: Note A<br>tags: test, sample<br>created: 2026-01-01<br>url: https://example.com<br>rating: 5<br>published: true</callout>
@@ -112,7 +115,7 @@
 | - PDF埋め込み: ⟦o2n-file-1⟧
 | - md形式内部リンク: ⟦o2n-link-5⟧
 | - 相対パス画像: ⟦o2n-file-2⟧
-| - 外部URL画像: ![external](https://example.com/image.png)
+| - 外部URL画像: [external](https://example.com/image.png)
 |
 | <span color="yellow_bg">ハイライトされたテキスト</span>
 |
@@ -143,7 +146,8 @@
 {
   "parent": {"page_id":"root-page"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"README"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"README"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # test-vault
@@ -189,7 +193,8 @@
 {
   "parent": {"page_id":"root-page"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"絵文字入りノート"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"絵文字入りノート"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: 絵文字入りノート</callout>
@@ -207,7 +212,8 @@
     "status": {"rich_text":[{"text":{"content":"todo"}}]},
     "priority": {"number":1},
     "due": {"date":{"start":"2026-08-01"}}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 |
@@ -223,7 +229,8 @@
     "status": {"rich_text":[{"text":{"content":"doing"}}]},
     "priority": {"number":2},
     "due": {"date":{"start":"2026-08-02"}}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 |
@@ -239,7 +246,8 @@
     "status": {"rich_text":[{"text":{"content":"done"}}]},
     "priority": {"number":3},
     "due": {"date":{"start":"2026-08-03"}}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 |
@@ -250,7 +258,8 @@
 {
   "parent": {"page_id":"page-2"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Note B"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Note B"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: Note B<br>tags: test</callout>
@@ -272,7 +281,8 @@
 {
   "parent": {"page_id":"page-2"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder1)"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder1)"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: Same Name (Folder1)</callout>
@@ -285,7 +295,8 @@
 {
   "parent": {"page_id":"page-3"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder2)"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder2)"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: Same Name (Folder2)</callout>
@@ -298,7 +309,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Aliased"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Aliased"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">aliases: 別名ノート, alias-note</callout>
@@ -312,7 +324,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"AliasLinker"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"AliasLinker"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # alias リンク
@@ -327,7 +340,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Callouts2"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Callouts2"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # callout 全種別と折りたたみ
@@ -356,10 +370,11 @@
 |
 | <callout icon="💬" color="gray_bg">**引用**<br>quote</callout>
 |
-| <details>
-| <summary>**折りたたみ（既定で閉じる）**</summary>
+| <toggle>
+| **折りたたみ（既定で閉じる）**
+|
 | <callout icon="💡" color="blue_bg">この本文はトグルの中に入る<br>2行目</callout>
-| </details>
+| </toggle>
 |
 | <callout icon="🔥" color="green_bg">**既定で開く**<br>通常の callout のまま</callout>
 |
@@ -368,7 +383,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Drawing.excalidraw"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Drawing.excalidraw"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">tags: excalidraw</callout>
@@ -380,7 +396,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"EmbedHost"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"EmbedHost"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 埋め込みホスト
@@ -402,7 +419,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"EmbedTarget"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"EmbedTarget"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 埋め込み先
@@ -429,7 +447,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Headings"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Headings"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # h1
@@ -453,7 +472,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Highlights"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Highlights"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 色付きハイライト（Obsidian 1.14）
@@ -472,7 +492,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"InlineCode"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"InlineCode"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # インラインコード保護
@@ -488,7 +509,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"LongNote"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"LongNote"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 100ブロック超のノート
@@ -745,7 +767,8 @@
 {
   "parent": {"page_id":"page-4"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Tasks"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Tasks"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # タスク状態
@@ -765,7 +788,8 @@
 {
   "parent": {"page_id":"page-5"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"CalloutCode"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"CalloutCode"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # callout 内のコードとネスト
@@ -796,7 +820,8 @@
 {
   "parent": {"page_id":"page-5"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"CaseLink"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"CaseLink"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 大文字小文字違いのリンク
@@ -808,7 +833,8 @@
 {
   "parent": {"page_id":"page-5"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Embeds2"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Embeds2"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 画像埋め込みの幅指定と表内リンク
@@ -828,7 +854,8 @@
 {
   "parent": {"page_id":"page-6"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"2026"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"2026"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: 2026</callout>
@@ -851,7 +878,8 @@
 {
   "parent": {"page_id":"page-12"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Nested"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Nested"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # 中間フォルダの下のノート
@@ -863,7 +891,8 @@
 {
   "parent": {"page_id":"page-7"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"Links"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"Links"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | # リンクと添付（v0.5.0）
@@ -892,7 +921,8 @@
     "due": {"date":{"start":"2026-10-01"}},
     "status": {"rich_text":[{"text":{"content":"todo"}}]},
     "Name": {"title":[{"text":{"content":"task-a"}}]}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 | # Task a
@@ -912,7 +942,8 @@
     "due": {"date":{"start":"2026-10-02"}},
     "status": {"rich_text":[{"text":{"content":"doing"}}]},
     "Name": {"title":[{"text":{"content":"task-b"}}]}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 | # Task b
@@ -932,7 +963,8 @@
     "due": {"date":{"start":"2026-10-03"}},
     "status": {"rich_text":[{"text":{"content":"done"}}]},
     "Name": {"title":[{"text":{"content":"task-c"}}]}
-  }
+  },
+  "markdown_version": "v2"
 }
 «text 1»
 | # Task c
@@ -946,7 +978,8 @@
 {
   "parent": {"page_id":"page-9"},
   "markdown": "«text 1»",
-  "properties": {"title":{"title":[{"text":{"content":"日本語ノート"}}]}}
+  "properties": {"title":{"title":[{"text":{"content":"日本語ノート"}}]}},
+  "markdown_version": "v2"
 }
 «text 1»
 | <callout icon="ℹ️" color="gray_bg">title: 日本語ノート</callout>
@@ -966,7 +999,7 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-21\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-21\"/>",
         "replace_all_matches": true
       },
       {"old_str":"⟦o2n-link-1⟧","new_str":"[表示名](https://www.notion.so/page-21)","replace_all_matches":true},
@@ -991,7 +1024,8 @@
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 47. PATCH /pages/page-21/markdown
@@ -1001,16 +1035,17 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-15\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-15\"/>",
         "replace_all_matches": true
       },
       {
         "old_str": "⟦o2n-link-1⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-22\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-22\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 48. PATCH /pages/page-25/markdown
@@ -1020,14 +1055,15 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       },
       {"old_str":"⟦o2n-link-1⟧","new_str":"[別名ノート](https://www.notion.so/page-24)","replace_all_matches":true},
       {"old_str":"⟦o2n-link-2⟧","new_str":"[表示名つき](https://www.notion.so/page-24)","replace_all_matches":true},
-      {"old_str":"⟦o2n-link-3⟧","new_str":"[[No Such Note]]","replace_all_matches":true}
+      {"old_str":"⟦o2n-link-3⟧","new_str":"\\[\\[No Such Note\\]\\]","replace_all_matches":true}
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 49. PATCH /pages/page-28/markdown
@@ -1052,11 +1088,12 @@
       },
       {
         "old_str": "⟦o2n-link-3⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 50. PATCH /pages/page-29/markdown
@@ -1066,11 +1103,12 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 51. PATCH /pages/page-32/markdown
@@ -1080,11 +1118,12 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 52. PATCH /pages/page-36/markdown
@@ -1094,16 +1133,17 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       },
       {
         "old_str": "⟦o2n-link-1⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 53. GET /blocks/page-30/children
@@ -1117,7 +1157,8 @@
       {"old_str":"⟦o2n-link-1⟧","new_str":"[見出しへ](https://www.notion.so/page-30)","replace_all_matches":true},
       {"old_str":"⟦o2n-link-2⟧","new_str":"[大文字](https://www.notion.so/page-24)","replace_all_matches":true}
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 55. GET /blocks/page-38/children
@@ -1133,7 +1174,8 @@
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 57. GET /blocks/page-40/children
@@ -1145,7 +1187,7 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       },
       {"old_str":"⟦o2n-link-1⟧","new_str":"[表示名](https://www.notion.so/page-24)","replace_all_matches":true},
@@ -1160,7 +1202,8 @@
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 59. PATCH /pages/page-41/markdown
@@ -1170,11 +1213,12 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 60. PATCH /pages/page-42/markdown
@@ -1184,11 +1228,12 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 61. PATCH /pages/page-43/markdown
@@ -1198,11 +1243,12 @@
     "content_updates": [
       {
         "old_str": "⟦o2n-link-0⟧",
-        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "new_str": "<mention url=\"https://www.notion.so/page-24\"/>",
         "replace_all_matches": true
       }
     ]
-  }
+  },
+  "markdown_version": "v2"
 }
 
 ──── 62. GET /users/me
