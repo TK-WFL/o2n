@@ -47,6 +47,34 @@ async function pluginTexts(root: string): Promise<{ file: string; text: string }
   return Promise.all(files.map(async (file) => ({ file, text: await fs.readFile(path.join(root, file), 'utf-8') })));
 }
 
+/**
+ * 画面に出ない文字：タブ・改行以外の制御文字、ゼロ幅の文字と語の連結子、見えない演算子、双方向の制御文字、
+ * 異体字セレクタ（絵文字用の U+FE0F は除く）、ソフトハイフン、注釈の印、タグ文字。両端を含む範囲で持つ。
+ */
+const HIDDEN_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [0x0000, 0x0008], [0x000b, 0x000c], [0x000e, 0x001f], [0x007f, 0x009f],
+  [0x00ad, 0x00ad], [0x061c, 0x061c], [0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x2064], [0x2066, 0x206f],
+  [0xfe00, 0xfe0e], [0xfff9, 0xfffb], [0xe0001, 0xe007f], [0xe0100, 0xe01ef],
+];
+const BYTE_ORDER_MARK = 0xfeff;
+
+/** 見えない文字の場所を「行:U+XXXX」で返す。BOM は、ファイルの先頭にあるときだけ文字コードの印として許す */
+function hiddenCharacters(text: string): string[] {
+  const found: string[] = [];
+  text.split('\n').forEach((line, lineIndex) => {
+    let column = 0;
+    for (const character of line) {
+      const code = character.codePointAt(0)!;
+      const hidden = code === BYTE_ORDER_MARK
+        ? !(lineIndex === 0 && column === 0)
+        : HIDDEN_RANGES.some(([low, high]) => low <= code && code <= high);
+      if (hidden) found.push(`${lineIndex + 1}:U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+      column += 1;
+    }
+  });
+  return found;
+}
+
 async function packageVersion(): Promise<string> {
   return (await readJson<{ version: string }>(path.join(repoRoot, 'packages', 'mcp-server', 'package.json'))).version;
 }
@@ -128,6 +156,45 @@ describe('Claude plugins: shared directory requirements', () => {
     expect(readme).toMatch(/^## Privacy$/m);
     expect(readme).toContain(url);
     expect(await exists(path.join(repoRoot, 'PRIVACY.md'))).toBe(true);
+  });
+
+  it('配るファイルは UTF-8 のテキストで、見えない文字を含まない（#327）', async () => {
+    // スキルや README は Claude がそのまま読む。ゼロ幅文字や双方向の制御文字、タグ文字は、画面に出ないまま
+    // 指示を紛れ込ませるのに使えるので、配るファイルには 1 つも置かない。コードで要るときは \u200b のように書く
+    const targets = [
+      path.join('.claude-plugin', 'marketplace.json'),
+      ...(await Promise.all(editions.map(async (dir) => (await listFiles(path.join(repoRoot, dir))).map((f) => path.join(dir, f))))).flat(),
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(9);
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    // 1 つ見つけたところで止めず、全部を「ファイル:行:U+XXXX」で並べる
+    const problems: string[] = [];
+    for (const file of targets) {
+      const bytes = await fs.readFile(path.join(repoRoot, file));
+      try {
+        problems.push(...hiddenCharacters(decoder.decode(bytes)).map((where) => `${file}:${where}`));
+      } catch {
+        problems.push(`${file}: UTF-8 のテキストではありません`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('見えない文字の検査は、探している文字を見つける', () => {
+    expect(hiddenCharacters('first\nab\ufeffc\n')).toEqual(['2:U+FEFF']);
+    expect(hiddenCharacters('\ufefffirst\n')).toEqual([]);
+    expect(hiddenCharacters('a\u200bb\u200d\n\u202e\n\u{e0041}')).toEqual(['1:U+200B', '1:U+200D', '2:U+202E', '3:U+E0041']);
+    // 見える文字やふつうの文字は残す：全角の空白、セレクタ付きの絵文字、ノーブレークスペース、タブ、CRLF の改行
+    expect(hiddenCharacters('\u3000全角の空白 \u2728\ufe0f \u00a0\tタブ\r\n次の行\r\n')).toEqual([]);
+    // 範囲の両端。表から範囲を落としたら気づけるように、ここにも書き出しておく
+    for (const code of [0x0000, 0x0008, 0x000b, 0x000c, 0x000e, 0x001f, 0x007f, 0x009f,
+      0x00ad, 0x061c, 0x200b, 0x200f, 0x202a, 0x202e, 0x2060, 0x2064, 0x2066, 0x206f,
+      0xfe00, 0xfe0e, 0xfff9, 0xfffb, 0xe0001, 0xe007f, 0xe0100, 0xe01ef]) {
+      const name = `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+      expect(hiddenCharacters(`a${String.fromCodePoint(code)}b`), name).toEqual([`1:${name}`]);
+    }
+    // ソースコードに書いたエスケープは、ただの ASCII の文字列
+    expect(hiddenCharacters('text.startsWith("\\ufeff")')).toEqual([]);
   });
 
   it('マーケットプレイス（.claude-plugin/marketplace.json）が o2n と o2n-mcp を配る（#192, #317）', async () => {
