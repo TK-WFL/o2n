@@ -1,5 +1,6 @@
 import { NotionApiError, type NotionApi } from './notion-client.js';
 import type { NoteState, StateFile, VaultInventory } from './types.js';
+import { countHeadings } from './notion-blocks.js';
 
 /** `o2n verify`（浅い検証）: state.json とvaultの突き合わせ結果 */
 export interface VerifySummary {
@@ -64,6 +65,8 @@ export type DeepVerifyIssueKind =
   | 'placeholder_left'
   /** 添付ブロック数が state の貼り付け済み件数より少ない */
   | 'attachment_shortfall'
+  /** 見出しの数が送った本文より少ない（Notion 側で本文が欠けた。#349 の先頭の見出し 1 など、#351） */
+  | 'heading_shortfall'
   /** 取得自体に失敗（レート制限枯渇など） */
   | 'fetch_error'
   /** vault から削除されたノートのページが Notion に残っている（削除はしない。利用者が判断する） */
@@ -98,6 +101,7 @@ const ATTACHMENT_BLOCK_RE = /!\[[^\]\n]*\]\(|<(?:file|pdf|video|audio|image)[\s>
  * (b) 未解決の ⟦o2n-…⟧ プレースホルダーが本文に残っていない
  * (c) 添付ブロック数が state の attachedPlaceholders 件数以上ある（外部画像は増える方向にしか
  *     働かないので「少ない」場合のみ問題にする）
+ * (d) 見出しの数が、ページに送った本文の見出しの数（state の headings）以上ある（#351）
  * 読み取りのみで Notion 側を変更しない。
  */
 export async function deepVerifyNotes(
@@ -140,6 +144,13 @@ export async function deepVerifyNotes(
       const left = md.match(PLACEHOLDER_RE) ?? [];
       if (left.length > 0) {
         issues.push({ path: notePath, pageId, kind: 'placeholder_left', message: `未解決のプレースホルダーが${left.length}件残っています: ${[...new Set(left)].slice(0, 3).join(', ')}` });
+      }
+      // 本文が切り詰められて返ったページは数が合わないので比べない。記録の無い古い state のノートも比べない
+      if (s.headings !== undefined && !page.truncated) {
+        const foundHeadings = countHeadings(md);
+        if (foundHeadings < s.headings) {
+          issues.push({ path: notePath, pageId, kind: 'heading_shortfall', message: `見出しが ${s.headings} 件あるはずですが ${foundHeadings} 件しか見つかりません（Notion 側で本文の一部が欠けています）` });
+        }
       }
       const expected = s.attachedPlaceholders?.length ?? 0;
       if (expected > 0) {
