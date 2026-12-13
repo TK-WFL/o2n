@@ -361,6 +361,15 @@ export type MarkdownUpdateBody =
   | { type: 'insert_content'; insert_content: { content: string; position?: { type: 'start' | 'end' }; after?: string } }
   | { type: 'replace_content'; replace_content: { new_str: string; allow_deleting_content?: boolean } };
 
+/**
+ * PATCH .../markdown の応答の `warnings`（2026-10-16〜）。update_content の `old_str` が一致しなかった編集は
+ * 飛ばされ、`no_match`（インデントだけ違うときは `indentation_mismatch`）としてここに並ぶ。一致した編集は適用される
+ */
+export interface MarkdownUpdateWarning {
+  code: string;
+  message?: string;
+}
+
 /** §4.1のエンドポイントに対応する高レベルAPI */
 export class NotionApi {
   constructor(private readonly client: NotionClient) {}
@@ -413,7 +422,7 @@ export class NotionApi {
     return this.client.request({ method: 'GET', path: `/pages/${this.id(pageId)}` });
   }
 
-  async getPageMarkdown(pageId: string): Promise<{ markdown: string; unknown_block_ids?: string[] }> {
+  async getPageMarkdown(pageId: string): Promise<{ markdown: string; truncated?: boolean; unknown_block_ids?: string[] }> {
     return this.client.request({ method: 'GET', path: `/pages/${this.id(pageId)}/markdown` });
   }
 
@@ -421,7 +430,7 @@ export class NotionApi {
     pageId: string,
     body: MarkdownUpdateBody,
     allowAsync = false,
-  ): Promise<{ task_id?: string; poll_after_seconds?: number }> {
+  ): Promise<{ task_id?: string; poll_after_seconds?: number; markdown?: string; warnings?: MarkdownUpdateWarning[] }> {
     return this.client.request({
       method: 'PATCH',
       path: `/pages/${this.id(pageId)}/markdown`,
