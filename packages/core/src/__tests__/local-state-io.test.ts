@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   atomicWriteRegularFileNoFollow,
   atomicWriteVaultStateFile,
@@ -27,6 +27,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(testRoot, { recursive: true, force: true });
 });
 
@@ -93,21 +94,26 @@ describe('vault local state I/O', () => {
   });
 
   // Windows は、誰かが開いている最中のファイルへの rename を拒否する（EPERM）。移行中に migration_status が
-  // state.json を読むのと保存が重なると起きる。開いているのは短い間なので、保存は少し待ってやり直す（#323）
+  // state.json を読むのと保存が重なると起きる。開いているのは短い間なので、保存は少し待ってやり直す（#323）。
+  // 最初の rename が必ず「開かれている最中」になるよう、rename を1回試したあとで読み取り側を閉じる
   it('読み取りで開かれている最中のstate.jsonも置き換えられる', async () => {
     await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":1}');
     const reader = await fs.open(path.join(vaultPath, '.o2n', 'state.json'), 'r');
-    const closed = new Promise<void>((resolve, reject) => {
-      setTimeout(() => reader.close().then(resolve, reject), 100);
+    const rename = fs.rename.bind(fs);
+    let attempts = 0;
+    vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      attempts += 1;
+      try {
+        await rename(from, to);
+      } finally {
+        if (attempts === 1) await reader.close();
+      }
     });
 
-    try {
-      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
-    } finally {
-      await closed;
-    }
+    await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
 
     expect(await readVaultStateFile(vaultPath, 'state.json')).toBe('{"version":2}');
+    expect(await fs.readdir(path.join(vaultPath, '.o2n'))).toEqual(['state.json']);
   });
 
   it.each(['plan.json', 'report.md', 'state.json'] as const)(
@@ -511,5 +517,62 @@ describe('Windows互換性（回帰テスト）', () => {
     const filePath = path.join(testRoot, 'win32-file.txt');
     await atomicWriteRegularFileNoFollow(filePath, 'windows content');
     await expect(readRegularFileNoFollow(filePath)).resolves.toBe('windows content');
+  });
+
+  /** rename を、最初の failures 回だけ code のエラーで失敗させる。呼ばれた回数を返す関数を返す */
+  function failRename(code: string, failures: number): () => number {
+    const rename = fs.rename.bind(fs);
+    let calls = 0;
+    vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      calls += 1;
+      if (calls <= failures) throw Object.assign(new Error(`${code}: rename`), { code, syscall: 'rename' });
+      await rename(from, to);
+    });
+    return () => calls;
+  }
+
+  it.each(['EPERM', 'EACCES', 'EBUSY'])(
+    'process.platform=win32では、置き換え先が開かれていてrenameが%sになっても、待ってやり直す（#323）',
+    async (code) => {
+      setPlatform('win32');
+      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":1}');
+      const calls = failRename(code, 2);
+
+      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+
+      expect(calls()).toBe(3);
+      await expect(readVaultStateFile(vaultPath, 'state.json')).resolves.toBe('{"version":2}');
+    },
+  );
+
+  it('process.platform=win32でも、空くのを待てば済むエラー以外はやり直さない', async () => {
+    setPlatform('win32');
+    const calls = failRename('ENOSPC', 1);
+
+    await expect(atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}')).rejects.toMatchObject({ code: 'ENOSPC' });
+    expect(calls()).toBe(1);
+  });
+
+  it('process.platform=win32で開かれたままなら、やり直しを打ち切って元のエラーを返す', async () => {
+    setPlatform('win32');
+    vi.useFakeTimers();
+    try {
+      const calls = failRename('EPERM', Number.POSITIVE_INFINITY);
+      const write = atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+      const outcome = expect(write).rejects.toMatchObject({ code: 'EPERM' });
+      // 実際のファイル操作の合間に、待ち時間のタイマーだけを進める
+      while (calls() < 10) await vi.advanceTimersByTimeAsync(500);
+      await outcome;
+      expect(calls()).toBe(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.skipIf(originalPlatform === 'win32')('Windows以外では、renameのEPERMを待たずにそのまま返す', async () => {
+    const calls = failRename('EPERM', 1);
+
+    await expect(atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}')).rejects.toMatchObject({ code: 'EPERM' });
+    expect(calls()).toBe(1);
   });
 });

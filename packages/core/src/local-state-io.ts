@@ -696,6 +696,19 @@ async function syncDirectory(directory: OpenDirectory): Promise<void> {
   await directory.handle.sync();
 }
 
+/**
+ * Windows対応: Windowsは、置き換え先のファイルを誰かが開いている間のrenameを拒否する（EPERM / EACCES / EBUSY）。
+ * 開いているのは、移行中にstate.jsonを読むmigration_statusや、ウイルス対策・同期のソフトで、どれも短い間で閉じる。
+ * 一度の重なりで保存（ひいては移行）を止めないよう、間を空けてやり直す。合計で約2秒待っても空かなければ、元のエラーを返す
+ */
+const WINDOWS_RENAME_RETRY_DELAYS_MS = [10, 20, 40, 80, 150, 250, 400, 500, 500];
+const WINDOWS_DESTINATION_BUSY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+function isWindowsDestinationBusyError(error: unknown): boolean {
+  if (process.platform !== 'win32') return false;
+  return WINDOWS_DESTINATION_BUSY_CODES.has((error as NodeJS.ErrnoException).code ?? '');
+}
+
 async function atomicWriteToDirectory(
   directory: OpenDirectory,
   fileName: string,
@@ -749,11 +762,19 @@ async function atomicWriteToDirectory(
   if (!temporaryIdentity) {
     throw securityError(temporary, '一時ファイルのidentityを取得できませんでした');
   }
-  await assertTrustedAncestryUnchanged(directory);
-  await assertRegularDestination(destination);
-  const beforeRename = await fs.lstat(temporary);
-  assertSingleLinkIdentity(temporary, temporaryIdentity, beforeRename);
-  await fs.rename(temporary, destination);
+  for (let attempt = 0; ; attempt += 1) {
+    await assertTrustedAncestryUnchanged(directory);
+    await assertRegularDestination(destination);
+    const beforeRename = await fs.lstat(temporary);
+    assertSingleLinkIdentity(temporary, temporaryIdentity, beforeRename);
+    try {
+      await fs.rename(temporary, destination);
+      break;
+    } catch (error) {
+      if (attempt >= WINDOWS_RENAME_RETRY_DELAYS_MS.length || !isWindowsDestinationBusyError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, WINDOWS_RENAME_RETRY_DELAYS_MS[attempt]));
+    }
+  }
   await options.testHooks?.afterRename?.(hookContext);
   await verifyRenamedDestination(directory, destination, temporaryIdentity, mode);
   await syncDirectory(directory);
