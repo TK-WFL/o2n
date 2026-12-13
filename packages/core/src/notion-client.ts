@@ -1,6 +1,12 @@
 import PQueue from 'p-queue';
 
-export const NOTION_VERSION = '2026-03-11';
+/**
+ * Notion-Version。2026-12-01 で変わる 7 つのうち o2n に関係するのは markdown の既定（v2）だけで、
+ * それは MARKDOWN_VERSION を明示して送っている。Search・データソースの Query・ステータスの絞り込み・
+ * replace_content_range・insert_content.after・人の名前・ファイル/人のプロパティは使っていない
+ * https://developers.notion.com/guides/get-started/upgrade-guide-2026-12-01
+ */
+export const NOTION_VERSION = '2026-12-01';
 const API_BASE = 'https://api.notion.com/v1';
 
 export interface RetryOptions {
@@ -373,7 +379,7 @@ export interface MarkdownUpdateWarning {
 /**
  * ページ本文の markdown の書式。Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version
  * 2026-12-01 で既定を Notion-flavored Markdown（v2）にした。v1 は全バージョンで廃止予定（日付は 3 か月以上前に
- * 告知）。2026-03-11 のままでも、markdown の読み書きに `markdown_version: "v2"` を付ければ v2 になる。
+ * 告知）。2026-12-01 では既定が v2 だが、Notion-Version に左右されないよう明示して送る。
  * v2 では単一の改行は同じブロックの中の改行になり、画像を文と混ぜると 400 になる（converter.ts で整える）。
  * https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown
  */
