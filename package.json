@@ -11,9 +11,9 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w packages/core && npm run build -w packages/cli -w packages/mcp-server",
     "test": "vitest run",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run build -w packages/core && npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
