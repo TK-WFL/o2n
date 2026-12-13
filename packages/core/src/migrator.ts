@@ -829,7 +829,14 @@ async function runPass2(opts: MigratorOptions, report: ReportEntry[]): Promise<v
 
     try {
       if (updates.length > 0) {
-        await api.updatePageMarkdown(noteState.pageId, { type: 'update_content', update_content: { content_updates: updates } });
+        const missed = await applyLinkUpdates(api, noteState.pageId, updates);
+        if (missed.length > 0) {
+          report.push({
+            category: 'warning',
+            path: note.path,
+            message: `リンクなど ${missed.length} 件を本文中で見つけられず置き換えられませんでした（o2n verify --deep で残った箇所を確認できます）: ${missed.slice(0, 3).join(' / ')}`,
+          });
+        }
       }
       await state.setNote(note.path, { ...noteState, status: 'linked', ...(deferred.length > 0 ? { deferredLinks: deferred } : { deferredLinks: undefined }) });
     } catch (err) {
@@ -841,6 +848,35 @@ async function runPass2(opts: MigratorOptions, report: ReportEntry[]): Promise<v
     }
     void dryRun;
   });
+}
+
+/** Pass2 で置き換えるプレースホルダー（添付の ⟦o2n-file-N⟧ は Pass3 で扱うので含めない） */
+const PASS2_PLACEHOLDER_RE = /⟦o2n-(?:link-\d+⟧|esc-)/;
+
+/**
+ * Pass2 のリンク置き換え（update_content）を送り、置き換えられなかった編集の警告文を返す。
+ * Notion は一致しない old_str を飛ばして残りを適用し、飛ばしたものを `warnings` に返す（2026-10-16〜）。
+ * 1 つも一致しないときは validation_error になる。前回の実行で置き換えは保存済みだったが状態を記録する前に
+ * 止まった（書き込みの 5xx は再送しない）場合がこれに当たるので、ページに Pass2 のプレースホルダーが
+ * 残っていなければ置き換え済みとして扱う。残っていれば元のエラーを投げ、resume で再試行する
+ */
+async function applyLinkUpdates(api: NotionApi, pageId: string, updates: UpdateContentItem[]): Promise<string[]> {
+  try {
+    const res = await api.updatePageMarkdown(pageId, { type: 'update_content', update_content: { content_updates: updates } });
+    return (res?.warnings ?? [])
+      .filter((w) => w.code === 'no_match' || w.code === 'indentation_mismatch')
+      .map((w) => w.message ?? w.code);
+  } catch (err) {
+    if (!(err instanceof NotionApiError && err.status === 400 && err.code === 'validation_error')) throw err;
+    let page: { markdown: string; truncated?: boolean };
+    try {
+      page = await api.getPageMarkdown(pageId);
+    } catch {
+      throw err;
+    }
+    if (typeof page?.markdown !== 'string' || page.truncated || PASS2_PLACEHOLDER_RE.test(page.markdown)) throw err;
+    return [];
+  }
 }
 
 const SINGLE_PART_LIMIT = 20 * 1024 * 1024;
