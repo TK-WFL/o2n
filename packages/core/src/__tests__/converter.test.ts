@@ -194,6 +194,33 @@ describe('convertNote §6 変換表', () => {
     expect(result.entries.some((e) => e.message.includes('未知のcallout種別'))).toBe(true);
   });
 
+  it('| の後ろのメタデータ（[!info|no-icon]）は読み捨てて callout にする', () => {
+    const result = convertNote('> [!info|no-icon] T\n> b', ctx());
+    expect(result.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**T**<br>b</callout>');
+    expect(result.entries).toHaveLength(0);
+    expect(convertNote('> [!warning|wide]- 閉じる\n> b', ctx()).markdown).toBe(
+      '<details>\n<summary>**閉じる**</summary>\n<callout icon="⚠️" color="orange_bg">b</callout>\n</details>',
+    );
+  });
+
+  it('ハイフンを含む独自の種別（[!custom-question-type]）も callout にし、未知の種別として報告する', () => {
+    const result = convertNote('> [!custom-question-type]\n> b', ctx());
+    expect(result.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**Custom-question-type**<br>b</callout>');
+    expect(result.entries.some((e) => e.message.includes('未知のcallout種別 "custom-question-type"'))).toBe(true);
+  });
+
+  it('メタデータ付きのネストした callout も内側を callout にする', () => {
+    const result = convertNote('> [!note] 外\n> > [!tip|no-icon] 内\n> > b', ctx());
+    expect(result.markdown).toContain('<callout icon="🔥" color="green_bg">**内**<br>b</callout>');
+    expect(result.markdown).not.toContain('[!tip');
+  });
+
+  it('[! で始まっても種別が無い・閉じない行は callout にしない', () => {
+    for (const md of ['> [!] T', '> [!note T', '> [!|x] T']) {
+      expect(convertNote(md, ctx()).markdown).toBe(md);
+    }
+  });
+
   it('タスクリストはそのまま', () => {
     const md = '- [ ] todo\n- [x] done';
     expect(convertNote(md, ctx()).markdown).toBe(md);

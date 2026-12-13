@@ -269,6 +269,15 @@ function normalizeHeadingDepth(text: string, entries: ReportEntry[], sourcePath:
   return out;
 }
 
+/**
+ * callout の 1 行目。種別は `[!note]` のほか、CSS で定義した独自の種別（`[!custom-question-type]` のように
+ * ハイフンを含む）も使える。`|` の後ろはテーマ等が見た目に使うメタデータ（`[!info|no-icon]`、Obsidian 1.16 の
+ * 「Callout type」メニューもこれを保つ）で、Notion には対応するものが無いので読み捨てる。
+ * 種別・メタデータ・`]` の文字クラスは互いに重ならないので、バックトラックは増えない
+ */
+const CALLOUT_LINE_RE = /^([ \t]*)>[ \t]?\[!([^\]|\s]+)(?:\|[^\]]*)?\]([-+]?)(.*)$/;
+const NESTED_CALLOUT_START_RE = /^>[ \t]?\[![^\]|\s]+(?:\|[^\]]*)?\]/;
+
 function convertCallouts(text: string, entries: ReportEntry[], sourcePath: string): string {
   const lines = text.split('\n');
   const out: string[] = [];
@@ -278,7 +287,7 @@ function convertCallouts(text: string, entries: ReportEntry[], sourcePath: strin
     // ReDoS対策（CodeQL js/polynomial-redos）: 種別の後ろに空白量指定を置くと `(.*)` と重なるため
     // 量指定子を置かず、タイトルは後段で trim する。
     // リスト項目の中の callout（`- 項目\n  > [!note]`、#141）は字下げ付きで現れる。字下げを保ったまま変換する
-    const calloutMatch = /^([ \t]*)>[ \t]?\[!(\w+)\]([-+]?)(.*)$/.exec(line);
+    const calloutMatch = CALLOUT_LINE_RE.exec(line);
     if (calloutMatch) {
       const [, indent = '', rawType, fold, titleText] = calloutMatch;
       const type = (rawType ?? '').toLowerCase();
@@ -332,7 +341,7 @@ function renderCallout(
   sourcePath: string,
 ): string {
   const fenceRanges = findFenceRanges(bodyLines);
-  const isNestedStart = (l: string) => /^>[ \t]?\[!\w+\]/.test(l);
+  const isNestedStart = (l: string) => NESTED_CALLOUT_START_RE.test(l);
   const open = `<callout icon="${style.icon}" color="${style.color}">`;
   const heading = title === null ? '' : `**${title}**`;
 
