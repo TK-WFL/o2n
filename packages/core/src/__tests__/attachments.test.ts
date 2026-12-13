@@ -42,7 +42,8 @@ describe('converter: 任意ファイルの添付と未解決添付の扱い（#1
 
   it('見つからない画像埋め込みは元の表記のまま残し（プレースホルダーを残さない）、警告する', () => {
     const r = convertNote('![[無い.png]] と ![a](無い.jpg)', ctx([]));
-    expect(r.markdown).toBe('![[無い.png]] と ![a](無い.jpg)');
+    // Markdown 形式の画像は文字として残す（markdown v2 は文中の画像の記法を 400 にする）
+    expect(r.markdown).toBe('![[無い.png]] と !\\[a\\](無い.jpg)');
     expect(r.pendingFiles).toHaveLength(0);
     expect(r.entries.filter((e) => e.category === 'warning')).toHaveLength(2);
   });

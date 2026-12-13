@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { buildAliasIndex, buildNameIndex, resolveByFilename, resolveNoteLink } from './scanner.js';
-import { convertNote, ESCAPE_SENTINEL, ESCAPE_TARGET, type ConverterContext, type EmbedMode } from './converter.js';
+import { asLiteralMarkdown, convertNote, ESCAPE_SENTINEL, ESCAPE_TARGET, type ConverterContext, type EmbedMode } from './converter.js';
 import { committedResourceId, NotionApiError, NotionBlockLimitError, type NotionApi, type NotionBlock, type PageCover, type PageIcon, type UpdateContentItem } from './notion-client.js';
 import type { StateStore } from './state.js';
 import { contentHash, isNoteUpToDate, stableStringify } from './state.js';
@@ -806,13 +806,16 @@ async function runPass2(opts: MigratorOptions, report: ReportEntry[]): Promise<v
           }
           newStr = `[${link.displayText}](${url})`;
         } else if (linkStyle === 'mention' && link.mentionable && link.targetPath && showsTargetName(inventory, link.targetPath, link.displayText)) {
-          // ページメンション（#142）: URL リンクと違い Notion のバックリンクに現れ、リンク先の改名にも追従する
-          newStr = `<mention-page url="${url}"/>`;
+          // ページメンション（#142）: URL リンクと違い Notion のバックリンクに現れ、リンク先の改名にも追従する。
+          // markdown v2 の書き方（v1 の <mention-page> も変換はされるが非推奨の警告になる）
+          newStr = `<mention url="${url}"/>`;
         } else {
           newStr = `[${link.displayText}](${url})`;
         }
       } else {
-        newStr = link.fallbackText;
+        // 元の表記は文字として残す（markdown v2 は `[a](missing.md)` を https://missing.md へのリンクにする）。
+        // 保留リンク（#139）は本文の文字で探すので、エスケープ前の表記を覚えておく
+        newStr = asLiteralMarkdown(link.fallbackText);
         if (link.targetPath && targetState?.status !== 'skipped') {
           // リンク先は vault にあるがページ作成に失敗している（#139）。resume でリンク先が成功したら書き換える
           deferred.push({ targetPath: link.targetPath, text: link.fallbackText, displayText: link.displayText });

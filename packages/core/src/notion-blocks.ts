@@ -34,7 +34,8 @@ export function buildFrontmatterMetaCallout(frontmatter: Record<string, unknown>
   });
   // §16検証済み（2026-07-19）: callout内の複数行は\nではなく<br>で区切る必要がある。
   // \nのままだと</callout>が意図しない位置に挿入され、calloutが途中で閉じてしまう。
-  return `<callout icon="ℹ️" color="gray_bg">${lines.join('<br>')}</callout>\n\n`;
+  // 値に画像の記法 `![a](url)` があると、markdown v2 は 1 行の callout の中の画像として 400 にするので文字にする
+  return `<callout icon="ℹ️" color="gray_bg">${lines.join('<br>').replace(/!\[/g, '!\\[')}</callout>\n\n`;
 }
 
 function byteLength(s: string): number {
@@ -49,11 +50,19 @@ export interface SplitMarkdownOptions {
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 const TABLE_ROW_RE = /^\s{0,3}\|/;
 
+/** 行の中の <callout> / <toggle> の開きタグの数から閉じタグの数を引いたもの */
+function containerDepth(line: string): number {
+  const opens = line.match(/<(?:callout|toggle)\b/g)?.length ?? 0;
+  if (opens === 0 && !line.includes('</')) return 0;
+  const closes = line.match(/<\/(?:callout|toggle)>/g)?.length ?? 0;
+  return opens - closes;
+}
+
 /**
  * markdownを「分割してはいけない単位」に切る。各ユニットは末尾の空行まで含む生のテキストで、
  * 全ユニットを連結すると元のmarkdownに完全に一致する。
  * - fenced code block（``` / ~~~）: 開始〜対応する終了フェンスまで
- * - <callout>〜</callout>: 複数行にまたがる場合は閉じタグまで
+ * - <callout>〜</callout> / <toggle>〜</toggle>: 複数行にまたがる場合は対応する閉じタグまで（入れ子も数える）
  * - 表: 先頭が `|` の連続行
  * - それ以外: 空行までの段落
  */
@@ -84,14 +93,16 @@ export function splitMarkdownUnits(markdown: string): string[] {
         const close = FENCE_RE.exec(l);
         if (close && close[1]![0] === marker[0] && close[1]!.length >= marker.length && l.trim() === close[1]) break;
       }
-    } else if (/<callout\b/.test(line) && !/<\/callout>/.test(line)) {
+    } else if (containerDepth(line) > 0) {
+      // 複数行の <callout> / <toggle>。中に空行や入れ子の callout があるので、開きと閉じの数が釣り合うまで
+      let depth = containerDepth(line);
       buf.push(line);
       i += 1;
-      while (i < lines.length) {
+      while (i < lines.length && depth > 0) {
         const l = lines[i]!;
         buf.push(l);
         i += 1;
-        if (/<\/callout>/.test(l)) break;
+        depth += containerDepth(l);
       }
     } else if (TABLE_ROW_RE.test(line)) {
       while (i < lines.length && TABLE_ROW_RE.test(lines[i]!)) {
@@ -120,7 +131,7 @@ export function splitMarkdownUnits(markdown: string): string[] {
 /** ユニットのおおよそのブロック数（コードブロック/callout/表は1、段落は非空行数） */
 function estimateBlocks(unit: string): number {
   const first = unit.split('\n')[0] ?? '';
-  if (FENCE_RE.test(first) || /<callout\b/.test(first) || TABLE_ROW_RE.test(first)) return 1;
+  if (FENCE_RE.test(first) || /<(?:callout|toggle)\b/.test(first) || TABLE_ROW_RE.test(first)) return 1;
   return Math.max(1, unit.split('\n').filter((l) => l.trim() !== '').length);
 }
 

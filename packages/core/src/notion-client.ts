@@ -358,7 +358,7 @@ export interface UpdateContentItem {
  */
 export type MarkdownUpdateBody =
   | { type: 'update_content'; update_content: { content_updates: UpdateContentItem[] } }
-  | { type: 'insert_content'; insert_content: { content: string; position?: { type: 'start' | 'end' }; after?: string } }
+  | { type: 'insert_content'; insert_content: { content: string; position?: { type: 'start' | 'end' } } }
   | { type: 'replace_content'; replace_content: { new_str: string; allow_deleting_content?: boolean } };
 
 /**
@@ -369,6 +369,15 @@ export interface MarkdownUpdateWarning {
   code: string;
   message?: string;
 }
+
+/**
+ * ページ本文の markdown の書式。Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version
+ * 2026-12-01 で既定を Notion-flavored Markdown（v2）にした。v1 は全バージョンで廃止予定（日付は 3 か月以上前に
+ * 告知）。2026-03-11 のままでも、markdown の読み書きに `markdown_version: "v2"` を付ければ v2 になる。
+ * v2 では単一の改行は同じブロックの中の改行になり、画像を文と混ぜると 400 になる（converter.ts で整える）。
+ * https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown
+ */
+export const MARKDOWN_VERSION = 'v2';
 
 /** §4.1のエンドポイントに対応する高レベルAPI */
 export class NotionApi {
@@ -398,7 +407,9 @@ export class NotionApi {
   }
 
   async createPageMarkdown(params: CreatePageMarkdownParams): Promise<{ id: string; url: string }> {
-    return this.client.request({ method: 'POST', path: '/pages', body: params });
+    // markdown_version は markdown と一緒にだけ送れる（本文の無いページに付けると 400）
+    const body = params.markdown === undefined ? params : { ...params, markdown_version: MARKDOWN_VERSION };
+    return this.client.request({ method: 'POST', path: '/pages', body });
   }
 
   /** ページのプロパティ（タイトル・DB行の値）を更新する。本文は updatePageMarkdown を使う */
@@ -423,7 +434,7 @@ export class NotionApi {
   }
 
   async getPageMarkdown(pageId: string): Promise<{ markdown: string; truncated?: boolean; unknown_block_ids?: string[] }> {
-    return this.client.request({ method: 'GET', path: `/pages/${this.id(pageId)}/markdown` });
+    return this.client.request({ method: 'GET', path: `/pages/${this.id(pageId)}/markdown`, query: { markdown_version: MARKDOWN_VERSION } });
   }
 
   async updatePageMarkdown(
@@ -435,7 +446,7 @@ export class NotionApi {
       method: 'PATCH',
       path: `/pages/${this.id(pageId)}/markdown`,
       query: allowAsync ? { allow_async: 'true' } : undefined,
-      body,
+      body: { ...body, markdown_version: MARKDOWN_VERSION },
     });
   }
 

@@ -23,6 +23,11 @@
   {"category":"downgraded","path":"Note A.md","message":"Obsidianコメントを1件削除しました"},
   {"category":"downgraded","path":"Note A.md","message":"ブロック参照 \"[[Note B#^blockid1]]\" はページ先頭リンクに降格しました"},
   {"category":"downgraded","path":"Note A.md","message":"ノート埋め込み \"![[Note B]]\" をリンクに降格しました"},
+  {
+    "category": "downgraded",
+    "path": "Note A.md",
+    "message": "画像 1 件はリスト・引用・表・見出しなどの中にあり Notion の画像ブロックにできないため、リンクにしました"
+  },
   {"category":"downgraded","path":"Note A.md","message":"dataviewコードブロックはそのまま保持しました（実行結果は再現されません）"},
   {"category":"downgraded","path":"Note A.md","message":"脚注 [^1] を文中展開に降格しました"},
   {"category":"unresolved_link","path":"Phase2/AliasLinker.md","message":"リンク先 \"No Such Note\" が見つかりませんでした"},

@@ -83,8 +83,11 @@ export interface DeepVerifyResult {
 }
 
 const PLACEHOLDER_RE = /⟦o2n-(?:link|file)-\d+⟧/g;
-/** enhanced markdown 上で添付ブロックとして現れる記法 */
-const ATTACHMENT_BLOCK_RE = /!\[[^\]\n]*\]\(|<(?:file|pdf|video|audio)\s/g;
+/**
+ * ページの markdown（v2）で添付ブロックとして現れる記法。画像は `![説明](URL)`、ファイル・PDF・動画・音声は
+ * `<file source="URL">`（説明が無ければ `<pdf source="URL" />`）。画像も URL を持たないときは `<image>` になる
+ */
+const ATTACHMENT_BLOCK_RE = /!\[[^\]\n]*\]\(|<(?:file|pdf|video|audio|image)[\s>/]/g;
 
 /**
  * `o2n verify --deep`（#81）: state で done になっているノートについて Notion の実ページを

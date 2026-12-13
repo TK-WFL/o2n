@@ -305,11 +305,12 @@ function convertCallouts(text: string, entries: ReportEntry[], sourcePath: strin
       }
       const title = (titleText ?? '').trim() || type.charAt(0).toUpperCase() + type.slice(1);
       if (fold === '-') {
-        // 折りたたみ callout（既定で閉じる）は Notion のトグルに変換する（#75）。
-        // 実ワークスペース検証（docs/questions.md §19）: <details> は複数行形式で toggle ブロックになり、
-        // 内側の <callout> も子ブロックとして保持される。`+`（既定で開く）は通常 callout のまま。
-        const bodyOnly = bodyLines.length > 0 ? `\n${renderCallout(style, null, bodyLines, entries, sourcePath)}` : '';
-        out.push(indentBlock(`<details>\n<summary>**${title}**</summary>${bodyOnly}\n</details>`, indent));
+        // 折りたたみ callout（既定で閉じる）は Notion のトグルに変換する（#75）。markdown v2 のトグルは
+        // `<toggle>` の次の行がタイトルで、空行の後に子ブロックを置く（docs/questions.md §27。v1 の
+        // <details>/<summary> も変換はされるが非推奨の警告になる）。内側の <callout> はトグルの子ブロックになる。
+        // `+`（既定で開く）は通常 callout のまま。
+        const bodyOnly = bodyLines.length > 0 ? `\n\n${renderCallout(style, null, bodyLines, entries, sourcePath)}` : '';
+        out.push(indentBlock(`<toggle>\n**${title}**${bodyOnly}\n</toggle>`, indent));
       } else {
         out.push(indentBlock(renderCallout(style, title, bodyLines, entries, sourcePath), indent));
       }
@@ -323,15 +324,15 @@ function convertCallouts(text: string, entries: ReportEntry[], sourcePath: strin
 }
 
 function indentBlock(block: string, indent: string): string {
-  return indent ? block.split('\n').map((l) => indent + l).join('\n') : block;
+  return indent ? block.split('\n').map((l) => (l === '' ? l : indent + l)).join('\n') : block;
 }
 
 /**
- * callout 本文を Notion の enhanced markdown にする。
+ * callout 本文を Notion の markdown にする。
  * - プレーンな行だけなら1行形式（§16検証済み: 改行は `<br>`）
- * - コードブロックやネストした callout を含む場合は複数行形式（実ワークスペース検証 2026-09-21、
+ * - コードブロック・ネストした callout・画像だけの行を含む場合は複数行形式（実ワークスペース検証 2026-09-21、
  *   docs/questions.md §21: `<callout>` 内に改行区切りでコードブロック・`<callout>` を置くと
- *   子ブロックとして保持される）。ネストした callout は再帰的に変換する（#104, #110）
+ *   子ブロックとして保持される。markdown v2 でも同じ、§27）。ネストした callout は再帰的に変換する（#104, #110）
  */
 function renderCallout(
   style: { icon: string; color: string },
@@ -342,10 +343,12 @@ function renderCallout(
 ): string {
   const fenceRanges = findFenceRanges(bodyLines);
   const isNestedStart = (l: string) => NESTED_CALLOUT_START_RE.test(l);
+  // 画像だけの行は 1 行形式に入れられない（markdown v2 では文と混ぜた画像は 400）。複数行形式の子ブロックにする
+  const isImageOnly = (l: string) => IMAGE_ONLY_LINE_RE.test(l);
   const open = `<callout icon="${style.icon}" color="${style.color}">`;
   const heading = title === null ? '' : `**${title}**`;
 
-  if (fenceRanges.length === 0 && !bodyLines.some(isNestedStart)) {
+  if (fenceRanges.length === 0 && !bodyLines.some(isNestedStart) && !bodyLines.some(isImageOnly)) {
     const body = bodyLines.join('<br>').trim();
     const sep = heading && body ? '<br>' : '';
     return `${open}${heading}${sep}${body}</callout>`;
@@ -365,6 +368,12 @@ function renderCallout(
       flushPlain();
       inner.push(bodyLines.slice(fence.start, fence.end + 1).join('\n'));
       k = fence.end + 1;
+      continue;
+    }
+    if (isImageOnly(bodyLines[k]!)) {
+      flushPlain();
+      inner.push(bodyLines[k]!.trim());
+      k += 1;
       continue;
     }
     if (isNestedStart(bodyLines[k]!)) {
@@ -805,6 +814,10 @@ function convertWikiLinks(text: string, ctx: ConverterContext, acc: ConversionAc
 const MD_DEST = String.raw`\((?:<([^<>\n]+)>|((?:[^()\s<]|\([^()\s<]*\))+))(?:[ \t]+"[^"\n]*")?\)`;
 export const MD_IMAGE_RE = new RegExp(String.raw`!\[([^[\]]*)\]` + MD_DEST, 'g');
 export const MD_LINK_RE = new RegExp(String.raw`\[([^[\]]+)\]` + MD_DEST, 'g');
+/** 画像だけの行（前後の空白は可） */
+const IMAGE_ONLY_LINE_RE = new RegExp(String.raw`^[ \t]*!\[[^[\]]*\]` + MD_DEST + String.raw`[ \t]*$`);
+/** リンク付きの画像 `[![alt](画像)](リンク先)`（README のバッジなど） */
+const LINKED_IMAGE_RE = new RegExp(String.raw`\[!\[([^[\]]*)\]` + MD_DEST + String.raw`\]` + MD_DEST, 'g');
 
 /**
  * Markdown 形式の相対パスを、書かれたパス → ノートのフォルダ基準 → ファイル名 の順で解決する。
@@ -838,7 +851,9 @@ function convertMarkdownLinksAndImages(
     const resolved = resolveRelativeAttachment(ctx, decoded);
     if (!resolved) {
       entries.push({ category: 'warning', path: ctx.sourcePath, message: `画像 "${decoded}" が見つかりませんでした` });
-      return raw; // プレースホルダーを残さない（上の wikilink と同じ理由）
+      // プレースホルダーを残さない（上の wikilink と同じ理由）。markdown v2 は画像の記法を文中に置くと 400、
+      // 単独の行でも中身の無い画像ブロックにするので、元の表記を文字として残す
+      return `!\\[${alt}\\]${raw.slice(alt.length + 3)}`;
     }
     const placeholder = makeFilePlaceholder();
     pendingFiles.push({ placeholder, targetPath: resolved, fallbackText: raw });
@@ -846,8 +861,9 @@ function convertMarkdownLinksAndImages(
   });
 
   result = result.replace(MD_LINK_RE, (raw, text_: string, angled: string | undefined, bare: string | undefined, offset: number, whole: string) => {
-    // 解決できず元の表記のまま残した画像 `![a](x.png)` の中の `[a](x.png)` を二重に処理しない
-    if (offset > 0 && whole[offset - 1] === '!') return raw;
+    // 解決できず元の表記のまま残した画像 `![a](x.png)`（文字として残す `!\[a\](x.png)` を含む）の中の
+    // `[a](x.png)` を二重に処理しない
+    if (offset > 0 && (whole[offset - 1] === '!' || whole[offset - 1] === '\\')) return raw;
     const url = angled ?? bare ?? '';
     if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('#')) return raw; // 外部URL（スキーム付き）/ページ内アンカーはそのまま
     // `note.md#見出し` の見出し部分は Notion のページ先頭リンクに降格する（wikilink の見出しリンクと同じ扱い、#109）
@@ -921,8 +937,105 @@ function convertInline(text: string, ctx: ConverterContext, acc: ConversionAccum
   t = convertWikiLinks(t, ctx, acc);
   t = convertMarkdownLinksAndImages(t, ctx, acc.entries, acc.pendingLinks, acc.pendingFiles);
   t = convertHighlights(t);
+  t = separateStandaloneBlocks(t, acc.entries, ctx.sourcePath);
   t = collectFootnoteDefs(t, footnotes);
   return { text: t, restore };
+}
+
+/**
+ * 見出し・リスト・引用・表・字下げ・o2n が 1 行で書く callout/トグルの行。これら以外の行は段落（または複数行形式の
+ * callout/トグルの子）の行で、前後に空行を入れれば独立したブロックにできる
+ */
+const NESTED_LINE_RE = /^(?:[ \t]|>|[-*+][ \t]|\d+[.)][ \t]|\||#{1,6}[ \t]|<(?:callout|toggle|details|summary)\b)/;
+const FILE_PLACEHOLDER_ONLY_RE = /^(?:⟦o2n-file-\d+⟧[ \t]*)+$/;
+/** 1 行に書いた数式ブロック `$$E = mc^2$$` */
+const ONE_LINE_DISPLAY_MATH_RE = /^[ \t]*\$\$([^$\n]+)\$\$[ \t]*$/;
+
+/**
+ * markdown v2 では単一の改行は同じブロックの中の改行になる（v1 は 1 行が 1 ブロック）。次のものは前後に空行を
+ * 入れて独立したブロックにする（docs/questions.md §27、Notion MCP で確認）。
+ * - 外部 URL の画像。文と同じ段落にあると 400（Markdown errors blocked parsing）で、ページの作成ごと失敗する。
+ *   文の途中にあれば、前の文・画像・後ろの文に分ける。リスト・引用・表・見出し・1 行の callout の中は
+ *   画像ブロックにできないのでリンクにし、降格として報告する。リンク付きの画像（バッジ等）もリンクにする
+ * - 添付のプレースホルダーだけの行。前後の文と同じ段落になると、Pass3 が添付を段落の後ろに入れて位置がずれる
+ * - 1 行に書いた数式ブロック `$$…$$`。Obsidian は数式ブロックとして表示するが、Notion は複数行の形でないと
+ *   数式ブロックにしない
+ * 同じ本文に何度かけても結果は変わらない（埋め込み先の本文は展開元でもう一度通る）
+ */
+function separateStandaloneBlocks(text: string, entries: ReportEntry[], sourcePath: string): string {
+  let degraded = 0;
+  const toLink = (alt: string, angled: string | undefined, bare: string | undefined): string => {
+    degraded += 1;
+    const url = angled ?? bare ?? '';
+    return `[${alt.trim() || url}](${angled !== undefined ? `<${angled}>` : url})`;
+  };
+  const withoutLinkedImages = text.replace(
+    LINKED_IMAGE_RE,
+    (_m, alt: string, _ia: string | undefined, _ib: string | undefined, ha: string | undefined, hb: string | undefined) => toLink(alt, ha, hb),
+  );
+  if (!withoutLinkedImages.includes('![') && !withoutLinkedImages.includes('⟦o2n-file-') && !withoutLinkedImages.includes('$$')) {
+    return withoutLinkedImages;
+  }
+
+  const out: string[] = [];
+  let blankAfter = false;
+  // 区間の先頭と末尾には足さない（前後はコードブロックか本文の端で、ブロックはそこで切れる）
+  const blankBefore = () => {
+    if (out.length > 0 && out[out.length - 1]!.trim() !== '') out.push('');
+  };
+  for (const line of withoutLinkedImages.split('\n')) {
+    if (blankAfter && line.trim() !== '') out.push('');
+    blankAfter = false;
+    const hasImage = line.includes('![') && new RegExp(MD_IMAGE_RE.source).test(line);
+    if (NESTED_LINE_RE.test(line)) {
+      out.push(hasImage ? line.replace(MD_IMAGE_RE, (_m, alt: string, angled: string | undefined, bare: string | undefined) => toLink(alt, angled, bare)) : line);
+      continue;
+    }
+    if (FILE_PLACEHOLDER_ONLY_RE.test(line.trim())) {
+      blankBefore();
+      out.push(line.trim());
+      blankAfter = true;
+      continue;
+    }
+    const math = ONE_LINE_DISPLAY_MATH_RE.exec(line);
+    if (math) {
+      blankBefore();
+      out.push('$$', math[1]!.trim(), '$$');
+      blankAfter = true;
+      continue;
+    }
+    if (!hasImage) {
+      out.push(line);
+      continue;
+    }
+    // 文の途中の画像: 前の文はこれまでの段落に続け、画像は独立させ、後ろの文は次の行と同じ段落にする
+    let last = 0;
+    for (const m of line.matchAll(MD_IMAGE_RE)) {
+      const before = line.slice(last, m.index).trim();
+      if (before) {
+        if (blankAfter) out.push('');
+        blankAfter = false;
+        out.push(before);
+      }
+      blankBefore();
+      out.push(m[0]);
+      blankAfter = true;
+      last = m.index + m[0].length;
+    }
+    const rest = line.slice(last).trim();
+    if (rest) {
+      out.push('', rest);
+      blankAfter = false;
+    }
+  }
+  if (degraded > 0) {
+    entries.push({
+      category: 'downgraded',
+      path: sourcePath,
+      message: `画像 ${degraded} 件はリスト・引用・表・見出しなどの中にあり Notion の画像ブロックにできないため、リンクにしました`,
+    });
+  }
+  return out.join('\n');
 }
 
 /** 脚注の展開以降のインライン変換 */
@@ -930,7 +1043,17 @@ function finishInline(text: string, footnotes: FootnoteDefs): string {
   const t = settleFootnoteDefs(text, footnotes);
   // ブロック ID（`段落 ^abc123`、単独行の `^abc123`）は Obsidian では表示されないが、Notion では文字として
   // 残っていた（#141）。行末のものだけを取り除く（数式の `x^2` 等は直前が空白でないので対象外）
-  return t.replace(/(^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/gm, '');
+  // 展開しなかった脚注の参照 `[^1]`（定義が無い）と、参照されなかった定義の行 `[^1]: …` は文字として残す。
+  // markdown v2 は `[^…]` を出典として読み、参照は「1」へのリンクになり、定義の行は中身ごと消える（§27）
+  return t.replace(/(^|[ \t])\^[A-Za-z0-9-]+[ \t]*$/gm, '').replace(/(?<!\\)\[\^/g, '\\[^');
+}
+
+/**
+ * 元の表記（解決できなかった `[[ノート]]` 等）を markdown v2 で文字のまま残すためのエスケープ。
+ * そのまま書くと `[a](missing.md)` は https://missing.md へのリンクに、`_` や `*` は斜体になる（§27）
+ */
+export function asLiteralMarkdown(text: string): string {
+  return text.replace(/[\\[\]<*_~`$]/g, '\\$&');
 }
 
 /** convertNote の本体。インライン展開（#80）で埋め込み先ノートにも再帰的に適用される */
