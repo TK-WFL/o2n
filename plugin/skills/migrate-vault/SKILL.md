@@ -11,7 +11,7 @@ o2n is a command-line tool published on npm as `@tk_wfl/o2n-cli`. Run it with th
 npx -y @tk_wfl/o2n-cli@0.8.2 <command> <arguments>
 ```
 
-It needs Node.js 22.22.2 or later (24.15 or later on Node 24). If a command fails before o2n starts, run `node --version` and tell the user what to install.
+It needs Node.js 22.22.2 or later on 22, 24.15 or later on 24, or 26 and later (Node 23 and 25 are not supported). If a command fails before o2n starts, run `node --version` and tell the user what to install.
 
 ## Rules
 

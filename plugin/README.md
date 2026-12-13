@@ -16,7 +16,7 @@ Full documentation lives in the [o2n repository](https://github.com/TK-WFL/o2n#r
 | Cowork | Use the other edition, o2n-mcp, instead. Cowork runs commands in an isolated sandbox, which can't see the Notion token saved in your home folder. |
 | Chat on claude.ai, desktop and mobile | No. |
 
-The o2n command-line tool needs Node.js 22.22.2 or later (24.15 or later on Node 24).
+The o2n command-line tool needs Node.js 22.22.2 or later on 22, 24.15 or later on 24, or 26 and later (Node 23 and 25 are not supported).
 
 ## Installing
 
