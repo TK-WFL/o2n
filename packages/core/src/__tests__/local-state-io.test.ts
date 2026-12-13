@@ -92,6 +92,24 @@ describe('vault local state I/O', () => {
     expect(fileStat.mode & 0o777).toBe(0o600);
   });
 
+  // Windows は、誰かが開いている最中のファイルへの rename を拒否する（EPERM）。移行中に migration_status が
+  // state.json を読むのと保存が重なると起きる。開いているのは短い間なので、保存は少し待ってやり直す（#323）
+  it('読み取りで開かれている最中のstate.jsonも置き換えられる', async () => {
+    await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":1}');
+    const reader = await fs.open(path.join(vaultPath, '.o2n', 'state.json'), 'r');
+    const closed = new Promise<void>((resolve, reject) => {
+      setTimeout(() => reader.close().then(resolve, reject), 100);
+    });
+
+    try {
+      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+    } finally {
+      await closed;
+    }
+
+    expect(await readVaultStateFile(vaultPath, 'state.json')).toBe('{"version":2}');
+  });
+
   it.each(['plan.json', 'report.md', 'state.json'] as const)(
     'legacy 0755 .o2nと0644 %sを安全に0700/0600へ縮小して読める',
     async (fileName) => {
