@@ -54,6 +54,27 @@ describe('report（#118）', () => {
     expect(renderReportMarkdown(buildReport(partial, [], { ...run, dryRun: true }), partial)).not.toContain('未完了');
   });
 
+  it('スキップの件数は、走査で対象外にしたファイルと計画で外したノートを合わせ、冒頭と一覧で一致する（#347）', () => {
+    const entries = [
+      { category: 'skipped' as const, path: 'Canvas/diagram.canvas', message: 'canvas は対象外' },
+      { category: 'skipped' as const, path: 'd.md', message: '同じパスは 1 件として数える' },
+      { category: 'skipped' as const, path: 'x.base', message: '.base は対象外' },
+    ];
+    const withPlanSkip: StateFile = { ...state, notes: { ...state.notes, 'e.md': { status: 'skipped' } } };
+    const md = renderReportMarkdown(buildReport(withPlanSkip, entries), withPlanSkip);
+    expect(md).toContain('- スキップ: 4件');
+    expect(md).toContain('## スキップ (4件)');
+    expect(md).toContain('- `Canvas/diagram.canvas`: canvas は対象外');
+    expect(md).toContain('- `d.md`: 同じパスは 1 件として数える');
+    expect(md).toContain('- `e.md`: 移行計画でスキップに指定されています');
+
+    // 走査で対象外にしたファイルだけのとき（テスト用 vault の dry-run と同じ形）
+    const onlyScan: StateFile = { ...state, notes: { 'a.md': { status: 'done' } } };
+    const md2 = renderReportMarkdown(buildReport(onlyScan, [entries[0]!, entries[2]!]), onlyScan);
+    expect(md2).toContain('- スキップ: 2件');
+    expect(md2).toContain('## スキップ (2件)');
+  });
+
   it('dry-run のレポートは report.dry-run.md に書き、本番の report.md を上書きしない（#191）', async () => {
     const vault = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'o2n-report-')));
     try {

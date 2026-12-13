@@ -52,12 +52,26 @@ function formatDuration(ms: number): string {
   return `${m}分${s % 60}秒`;
 }
 
+/**
+ * スキップしたものを、冒頭の件数と「スキップ」の一覧で同じに数える（#347）。
+ * 走査の段階で対象外にしたファイル（canvas・.base など）は report.entries にだけあり、state には入らない。
+ * 移行計画の skipList で外したノートは state にだけ 'skipped' として残る。両方を合わせ、同じパスは 1 件にする。
+ */
+function skippedEntries(report: MigrationReport, state: StateFile): ReportEntry[] {
+  const fromScan = report.entries.filter((e) => e.category === 'skipped');
+  const seen = new Set(fromScan.map((e) => e.path));
+  const fromPlan: ReportEntry[] = Object.entries(state.notes)
+    .filter(([p, n]) => n.status === 'skipped' && !seen.has(p))
+    .map(([p]) => ({ category: 'skipped', path: p, message: '移行計画でスキップに指定されています' }));
+  return [...fromScan, ...fromPlan];
+}
+
 export function renderReportMarkdown(report: MigrationReport, state: StateFile): string {
   const lines: string[] = [];
   lines.push('# Migration Report', '');
   lines.push(`- 成功: ${report.successCount}件`);
   const failed = Object.entries(state.notes).filter(([, n]) => n.status === 'failed');
-  const skipped = Object.entries(state.notes).filter(([, n]) => n.status === 'skipped');
+  const skipped = skippedEntries(report, state);
   lines.push(`- 失敗: ${failed.length}件`);
   // リンク解決に失敗したノートは created のまま残る（failed にするとページを作り直してしまう）ので、失敗とは別に数える。
   // dry-run の state は途中の状態を持たないので出さない
@@ -89,7 +103,7 @@ export function renderReportMarkdown(report: MigrationReport, state: StateFile):
   }
 
   for (const category of Object.keys(CATEGORY_LABEL) as ReportEntry['category'][]) {
-    const items = report.entries.filter((e) => e.category === category);
+    const items = category === 'skipped' ? skipped : report.entries.filter((e) => e.category === category);
     if (items.length === 0) continue;
     lines.push(`## ${CATEGORY_LABEL[category]} (${items.length}件)`, '');
     for (const item of items) {
