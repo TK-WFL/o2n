@@ -59,6 +59,14 @@ export function renderReportMarkdown(report: MigrationReport, state: StateFile):
   const failed = Object.entries(state.notes).filter(([, n]) => n.status === 'failed');
   const skipped = Object.entries(state.notes).filter(([, n]) => n.status === 'skipped');
   lines.push(`- 失敗: ${failed.length}件`);
+  // リンク解決に失敗したノートは created のまま残る（failed にするとページを作り直してしまう）ので、失敗とは別に数える。
+  // dry-run の state は途中の状態を持たないので出さない
+  const incomplete = report.run?.dryRun
+    ? []
+    : Object.entries(state.notes).filter(([, n]) => n.status !== 'done' && n.status !== 'failed' && n.status !== 'skipped');
+  if (incomplete.length > 0) {
+    lines.push(`- 未完了: ${incomplete.length}件（ページは作成済みですが、リンクの解決などが終わっていません。\`o2n resume\` で続きから再開できます）`);
+  }
   lines.push(`- スキップ: ${skipped.length}件`);
   if (report.run) {
     const r = report.run;
@@ -94,6 +102,14 @@ export function renderReportMarkdown(report: MigrationReport, state: StateFile):
     lines.push('## 失敗ノート', '');
     for (const [notePath, s] of failed) {
       lines.push(`- \`${notePath}\`: ${s.error ?? '不明なエラー'}`);
+    }
+    lines.push('');
+  }
+
+  if (incomplete.length > 0) {
+    lines.push('## 未完了ノート', '');
+    for (const [notePath, s] of incomplete) {
+      lines.push(`- \`${notePath}\`: ${s.error ?? '後続の処理が終わっていません'}`);
     }
     lines.push('');
   }

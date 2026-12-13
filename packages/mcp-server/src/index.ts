@@ -18,6 +18,7 @@ import {
   reportFileName,
   buildReport,
   readVaultStateFile,
+  isEntryReplacedError,
   assertObsidianVault,
   NotAnObsidianVaultError,
   VaultNotAllowedError,
@@ -37,7 +38,7 @@ import {
 } from '@tk_wfl/o2n-core';
 import { loadOrCreatePlan, savePlan } from './plan-store.js';
 import { MISSING_TOKEN_MESSAGE, notionTokenFor } from './token.js';
-import { cancelJob, getJob, loadJob, MAX_CONCURRENT_JOBS, registerController, releaseController, runningJobCount, setJob } from './jobs.js';
+import { cancelJob, getJob, loadJob, MAX_CONCURRENT_JOBS, registerController, releaseController, releaseStart, reserveStart, runningJobCount, setJob } from './jobs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(await fs.readFile(path.join(__dirname, '..', 'package.json'), 'utf-8')) as { version: string };
@@ -247,13 +248,29 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
   if (runningJobCount() >= MAX_CONCURRENT_JOBS) {
     return `同時に実行できる移行は ${MAX_CONCURRENT_JOBS} 件までです。他の vault の移行が終わるまで待ってください。`;
   }
+  // 走査と計画の読み込みを待つ間に同じ vault への開始要求が届いても二重に始めないよう、await の前に押さえる
+  if (!reserveStart(resolved)) {
+    return '既に移行の開始処理中です。migration_status で確認してください。';
+  }
+  let inventory: Awaited<ReturnType<typeof scanVault>>;
+  let plan: Awaited<ReturnType<typeof loadOrCreatePlan>>;
+  try {
+    inventory = await scanVault(resolved);
+    plan = await loadOrCreatePlan(resolved, parentPageId);
+    // 本実行の state.json はこの parentPageId に結び付く。plan.json が別の値のままだと、parentPageId を
+    // 受け取らない resume_migration / `o2n resume` が state と食い違って再開できないので書き戻す（dry-run は上書きしない）
+    if (!dryRun && (await loadOrCreatePlan(resolved)).parentPageId !== plan.parentPageId) {
+      await savePlan(resolved, plan);
+    }
+  } catch (err) {
+    releaseStart(resolved);
+    throw err;
+  }
+  const estimateSeconds = Math.ceil((inventory.notes.length + inventory.attachments.length) * 3 * 0.4);
   const controller = registerController(resolved);
 
-    const inventory = await scanVault(resolved);
-    const plan = await loadOrCreatePlan(resolved, parentPageId);
-    const estimateSeconds = Math.ceil((inventory.notes.length + inventory.attachments.length) * 3 * 0.4);
-
     setJob(resolved, { status: 'running', done: 0, total: inventory.notes.length, currentPath: '', startedAt: Date.now() });
+    releaseStart(resolved);
 
     void (async () => {
       try {
@@ -298,8 +315,23 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
           });
           return;
         }
+        // 中断されなくても、ページ作成に失敗したノート（failed）や、リンク解決に失敗して created のまま残った
+        // ノート・フォルダを作れず未着手のまま残ったノート（未完了）があり得る。done だけでは全件成功と
+        // 区別できないので件数と再開方法を添える。dry-run は実際には何も作らないので付けない
+        const failedCount = Object.values(state.snapshot.notes).filter((n) => n.status === 'failed').length;
+        const summary = summarizeState(state.snapshot, inventory);
+        const incompleteCount = dryRun ? 0 : summary.incomplete.length + summary.untracked.length;
+        const leftover =
+          !dryRun && failedCount + incompleteCount > 0
+            ? {
+                failed: failedCount,
+                incomplete: incompleteCount,
+                warning: `移行は最後まで進みましたが、失敗 ${failedCount}件・未完了（リンクの解決などが終わっていない、または未着手）${incompleteCount}件が残っています。get_report で内容を確認し、resume_migration で続きから再開してください。`,
+              }
+            : {};
         setJob(resolved, {
           status: 'done',
+          ...leftover,
           done: inventory.notes.length,
           total: inventory.notes.length,
           currentPath: '',
@@ -317,7 +349,7 @@ async function startMigrationJob(resolved: string, parentPageId: string, dryRun:
           finishedAt: Date.now(),
         });
       } finally {
-        releaseController(resolved);
+        releaseController(resolved, controller);
       }
     })();
 
@@ -337,22 +369,28 @@ server.tool(
   async ({ requestId, confirmationToken }) => {
     const prepared = preparedMigrations.get(requestId);
     if (!prepared) return errorText('requestId が見つかりません。prepare_migration をやり直してください。');
+    // requestId は1回限り。同じ requestId が同時に届いても二重に実行しないよう、最初の await より前に消す
+    preparedMigrations.delete(requestId);
     if (Date.now() - prepared.createdAt > PREPARE_TTL_MS) {
-      preparedMigrations.delete(requestId);
       return errorText('requestId の有効期限が切れました。prepare_migration をやり直してください。');
     }
     if (!prepared.dryRun) {
       const current = await access();
-      if (!current.writeEnabled) return errorText(`MCPからの本実行は無効です。${WRITE_DISABLED_HINT}`);
-      if (!writeTokenMatches(current, confirmationToken)) return errorText('confirmationToken が一致しないため、本実行を拒否しました。');
+      // 許可や確認フレーズの不備で断った場合は、直してから同じ requestId でやり直せるよう戻す
+      if (!current.writeEnabled) {
+        preparedMigrations.set(requestId, prepared);
+        return errorText(`MCPからの本実行は無効です。${WRITE_DISABLED_HINT}`);
+      }
+      if (!writeTokenMatches(current, confirmationToken)) {
+        preparedMigrations.set(requestId, prepared);
+        return errorText('confirmationToken が一致しないため、本実行を拒否しました。');
+      }
     }
     const inventory = await scanVault(prepared.vaultPath);
     const plan = await loadOrCreatePlan(prepared.vaultPath, prepared.parentPageId);
     if (planHash(plan) !== prepared.planHash || inventory.notes.length !== prepared.noteCount || inventory.attachments.length !== prepared.attachmentCount) {
-      preparedMigrations.delete(requestId);
       return errorText('prepare_migration後に計画またはvault内容が変わったため、実行を拒否しました。prepare_migrationをやり直してください。');
     }
-    preparedMigrations.delete(requestId);
     return text(await startMigrationJob(prepared.vaultPath, prepared.parentPageId, prepared.dryRun));
   },
 );
@@ -408,27 +446,42 @@ server.tool(
   },
 );
 
+/** migration_status が、実行中ジョブの書き換えと重なった state.json を読み直す回数 */
+const STATUS_READ_RETRIES = 2;
+
 server.tool(
   'migration_status',
-  '進行中/完了した移行の進捗（done / failed / pending件数、現在のパス）を返す。',
+  '進行中/完了した移行の進捗（done / failed / pending件数、現在のパス）を返す。job.status が done でも job.warning があれば、失敗または未完了のノートが残っている。',
   { vaultPath: z.string().describe('Obsidian vaultの絶対パス') },
   async ({ vaultPath }) => {
     const guard = await guardVaultPath(vaultPath);
     if (guard.error) return guard.error;
     const resolved = guard.vaultPath;
     const job = await loadJob(resolved);
-    let stateSummary: Record<string, number> = {};
-    try {
-      const raw = await readVaultStateFile(resolved, 'state.json');
-      const state: StateFile = parseStateFile(JSON.parse(raw));
-      stateSummary = Object.values(state.notes).reduce<Record<string, number>>((acc, n) => {
-        acc[n.status] = (acc[n.status] ?? 0) + 1;
-        return acc;
-      }, {});
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    let stateSummary: Record<string, number> | undefined = {};
+    // 実行中のジョブは state.json を rename で置き換え続ける。読み取りがそれと重なると「読み取り中に置き換えられた」
+    // として拒否されるが、書き手はこのサーバー自身なので、実行中に限って少し待って読み直す。
+    // それでも読めなければ件数を省き、進捗だけ返す（実行中でなければ今までどおりエラーにする）
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const raw = await readVaultStateFile(resolved, 'state.json');
+        const state: StateFile = parseStateFile(JSON.parse(raw));
+        stateSummary = Object.values(state.notes).reduce<Record<string, number>>((acc, n) => {
+          acc[n.status] = (acc[n.status] ?? 0) + 1;
+          return acc;
+        }, {});
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') break;
+        if (job?.status !== 'running' || !isEntryReplacedError(error)) throw error;
+        if (attempt >= STATUS_READ_RETRIES) {
+          stateSummary = undefined;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
     }
-    return text(JSON.stringify({ job: job ?? { status: 'not_started' }, noteStatusCounts: stateSummary }, null, 2));
+    return text(JSON.stringify({ job: job ?? { status: 'not_started' }, ...(stateSummary ? { noteStatusCounts: stateSummary } : {}) }, null, 2));
   },
 );
 

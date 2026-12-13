@@ -79,6 +79,16 @@ export interface AtomicWriteOptions {
   };
 }
 
+/**
+ * 開く前後で entry（dev/ino/種類）が変わっていたときの理由。atomic rename による正常な書き換えと読み取りが
+ * 重なったときにも出るので、書き手が自分だと分かっている呼び出し側が読み直せるよう判別できるようにしておく
+ */
+const ENTRY_REPLACED_REASON = 'I/O中にファイルシステムentryが置き換えられました';
+
+export function isEntryReplacedError(error: unknown): boolean {
+  return error instanceof LocalStateSecurityError && error.message.endsWith(`: ${ENTRY_REPLACED_REASON}`);
+}
+
 function securityError(targetPath: string, reason: string): LocalStateSecurityError {
   return new LocalStateSecurityError(`${targetPath}: ${reason}`);
 }
@@ -172,7 +182,7 @@ function assertSameEntry(
     || fileType(opened) !== expectedType
     || fileType(after) !== expectedType
   ) {
-    throw securityError(targetPath, 'I/O中にファイルシステムentryが置き換えられました');
+    throw securityError(targetPath, ENTRY_REPLACED_REASON);
   }
 }
 

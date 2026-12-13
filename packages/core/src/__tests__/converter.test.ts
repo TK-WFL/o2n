@@ -515,6 +515,20 @@ describe('HTML コメントと取りこぼし記法（#137, #141）', () => {
     expect(r.markdown).toBe('⟦o2n-link-0⟧ と ⟦o2n-link-1⟧');
   });
 
+  it('コードブロックの後ろにある脚注定義も、前の本文の参照に展開される', () => {
+    const r = convertNote('主張[^1]です。\n\n```js\nconst a = x[^1];\n```\n\n[^1]: 出典はX\n', ctx());
+    expect(r.markdown).toBe('主張 (出典はX)です。\n\n```js\nconst a = x[^1];\n```\n\n\n');
+    expect(r.entries.filter((e) => e.message.includes('脚注 [^1]'))).toHaveLength(1);
+    // 定義が先、参照がコードブロックの後ろでも同じ
+    expect(convertNote('[^n]: 注記\n\n```\ncode\n```\n\n本文[^n]', ctx()).markdown).toBe('\n\n```\ncode\n```\n\n本文 (注記)');
+  });
+
+  it('どこからも参照されない脚注定義は本文に残す', () => {
+    expect(convertNote('本文\n\n[^1]: 参照の無い注記\n    続き\n', ctx()).markdown).toBe('本文\n\n[^1]: 参照の無い注記\n    続き\n');
+    // 参照がコードブロック内にしか無い場合も定義の文章は消えない
+    expect(convertNote('```\nx[^1]\n```\n\n[^1]: 注記\n', ctx()).markdown).toBe('```\nx[^1]\n```\n\n[^1]: 注記\n');
+  });
+
   it('インライン脚注と複数行脚注を文中展開する', () => {
     expect(convertNote('本文^[注記] 続き', ctx()).markdown).toBe('本文 (注記) 続き');
     expect(convertNote('x[^1]\n\n[^1]: 一行目\n    二行目\n\n後', ctx()).markdown).toBe('x (一行目 二行目)\n\n後');
@@ -540,5 +554,58 @@ describe('HTML コメントと取りこぼし記法（#137, #141）', () => {
       convertNote(evil, ctx());
       expect(Date.now() - started).toBeLessThan(1_000);
     }
+  });
+});
+
+describe('リスト項目の中のコードブロック', () => {
+  it('タブや 4 スペースで字下げされた fence の中身は変換されず、そのまま残る', () => {
+    const src = [
+      '- 手順1:',
+      '\t```bash',
+      '\tif [[ -f a.txt ]]; then echo "50%% done"; fi  # %% x',
+      '\tx==1 && y==2',
+      '\t<!-- keep -->',
+      '\t```',
+      '- 手順2:',
+      '    ```bash',
+      '    [[ -d dir ]] && echo ok',
+      '    ```',
+      '- [[後]]',
+    ].join('\n');
+    const r = convertNote(src, ctx());
+    expect(r.markdown).toBe(src.replace('[[後]]', '⟦o2n-link-0⟧'));
+    expect(r.pendingLinks.map((l) => l.displayText)).toEqual(['後']);
+    expect(r.entries.filter((e) => e.message.includes('コメント'))).toEqual([]);
+  });
+
+  it('リスト記号と同じ行で始まる fence と、番号付きリストの中の fence も同じ', () => {
+    const src = '- ```sh\n  [[ -f a ]] && echo ==x==\n  ```\n10. 項目\n\n    ~~~\n    %%a%% [[b]]\n    ~~~\n';
+    const r = convertNote(src, ctx());
+    expect(r.markdown).toBe(src);
+    expect(r.pendingLinks).toEqual([]);
+  });
+
+  it('コードの中身に書かれた、より深い字下げの fence では閉じない', () => {
+    const src = '````md\n    ```\n    [[A]]\n    ```\n````\n- x\n    ```\n        ```\n    [[B]]\n    ```\n[[C]]';
+    expect(convertNote(src, ctx()).pendingLinks.map((l) => l.displayText)).toEqual(['C']);
+  });
+
+  it('リストの外で 4 スペース字下げされた ``` は従来通り fence として扱わない', () => {
+    const r = convertNote('段落\n\n    ```\n\n[[A]]\n\n- 項目\n\n段落\n\n\t```\n\n[[B]]', ctx());
+    expect(r.pendingLinks.map((l) => l.displayText)).toEqual(['A', 'B']);
+  });
+
+  it('字下げされた fence 内の dataview もコードブロックとして報告される', () => {
+    const r = convertNote('- q\n\t```dataview\n\tLIST FROM [[x]]\n\t```\n', ctx());
+    expect(r.pendingLinks).toEqual([]);
+    expect(r.entries.some((e) => e.message.includes('dataviewコードブロック'))).toBe(true);
+  });
+});
+
+describe('Object.prototype と同名の callout 種別', () => {
+  it('[!constructor] は未知の種別としてデフォルト表示になる', () => {
+    const r = convertNote('> [!constructor] t\n> body', ctx());
+    expect(r.markdown).toBe('<callout icon="ℹ️" color="gray_bg">**t**<br>body</callout>');
+    expect(r.entries.some((e) => e.message.includes('未知のcallout種別 "constructor"'))).toBe(true);
   });
 });

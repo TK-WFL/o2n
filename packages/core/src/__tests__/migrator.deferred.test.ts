@@ -61,4 +61,31 @@ describe('リンク先の作成失敗 → resume で成功したらリンクに�
     expect(second.state.getNote('A.md')!.deferredLinks).toHaveLength(1);
     expect(mock.calls.slice(before).some((c) => c.method === 'GET' && c.path === `/blocks/${aId}/children`)).toBe(false);
   });
+  it('ブロックの更新に失敗しても移行は最後まで進み、リンクは保留のまま残る', async () => {
+    const mock = createMockServer();
+    mock.failPageCreateContaining('# B');
+    const first = await setupMigration(tmpDir, mock.fetchImpl);
+    await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
+    const a = first.state.getNote('A.md')!;
+    mock.setPageBlocks(a.pageId!, [
+      { id: 'a-block-1', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'see [[B]] here', link: null }, plain_text: 'see [[B]] here' }] } },
+    ]);
+    mock.failPageCreateContaining(null);
+    // 添付のある新しいノート。リンクの書き換えで止まると、この添付は処理されない
+    await fs.writeFile(path.join(tmpDir, 'D.md'), '# D\n\n![[img.png]]\n');
+    await fs.writeFile(path.join(tmpDir, 'img.png'), 'x');
+    const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
+      if (init?.method === 'PATCH' && new URL(String(url)).pathname === '/v1/blocks/a-block-1') {
+        return new Response(JSON.stringify({ code: 'validation_error', message: 'boom' }), { status: 400 });
+      }
+      return mock.fetchImpl(url, init);
+    }) as typeof fetch;
+
+    const second = await setupMigration(tmpDir, fetchImpl);
+    const report = await runMigration({ vaultPath: tmpDir, plan: second.plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
+
+    expect(report.some((e) => e.category === 'warning' && e.path === 'A.md' && e.message.includes('書き換えられませんでした'))).toBe(true);
+    expect(second.state.getNote('A.md')!.deferredLinks).toEqual([{ targetPath: 'B.md', text: '[[B]]', displayText: 'B' }]);
+    expect(second.state.getNote('D.md')!.status).toBe('done');
+  });
 });

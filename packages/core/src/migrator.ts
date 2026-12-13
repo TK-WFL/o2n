@@ -92,6 +92,11 @@ interface Container {
   kind: 'page' | 'database';
   id: string;
   dataSourceId?: string;
+  /**
+   * 今回の実行でコンテナを作れなかったフォルダ。配下のノートやサブフォルダをルート直下に作ると、
+   * resume でフォルダができても元の場所に残ってしまうため、今回は作らずに次回へ回す
+   */
+  failed?: true;
 }
 
 function folderOf(notePath: string): string {
@@ -270,6 +275,10 @@ async function createFolderContainers(
     if (!parentContainer) {
       parentContainer = { kind: 'page', id: plan.parentPageId };
     }
+    if (parentContainer.failed) {
+      containers.set(folder.folderPath, { kind: 'page', id: '', failed: true });
+      continue;
+    }
     if (parentContainer.kind === 'database') {
       report.push({
         category: 'warning',
@@ -323,7 +332,12 @@ async function createFolderContainers(
         notionId: '',
         error: String(err),
       });
-      report.push({ category: 'warning', path: folder.folderPath, message: `フォルダコンテナ作成に失敗: ${String(err)}` });
+      containers.set(folder.folderPath, { kind: 'page', id: '', failed: true });
+      report.push({
+        category: 'warning',
+        path: folder.folderPath,
+        message: `フォルダコンテナ作成に失敗したため、このフォルダ以下のノートは今回は移行していません（resume で再試行します）: ${String(err)}`,
+      });
     }
   }
 
@@ -362,7 +376,7 @@ async function reconcileMoves(opts: MigratorOptions, containers: Map<string, Con
     const oldFolder = folderOf(oldPath);
     const target = containers.get(newFolder) ?? { kind: 'page' as const, id: plan.parentPageId };
     const oldWasRow = state.getFolder(oldFolder)?.kind === 'database';
-    if (target.kind === 'database' || oldWasRow) continue;
+    if (target.kind === 'database' || target.failed || oldWasRow) continue;
 
     const renamed = basenameNoExt(oldPath) !== basenameNoExt(note.path) && !note.frontmatter.title;
     const message = `"${oldPath}" → "${note.path}": Notion 上の同じページを${newFolder !== oldFolder ? '移動' : ''}${newFolder !== oldFolder && renamed ? '・' : ''}${renamed ? '改名' : ''}しました`;
@@ -423,6 +437,12 @@ async function runPass1(
 
     const folder = folderOf(note.path);
     const container = containers.get(folder) ?? { kind: 'page' as const, id: plan.parentPageId };
+    if (container.failed) {
+      // state は触らない（未着手のまま）。フォルダの警告は createFolderContainers が出している
+      done += 1;
+      onProgress?.(done, total, note.path);
+      return;
+    }
 
     const converted = convertCached(inventory, note, plan.embedMode);
     report.push(...converted.entries);
@@ -447,7 +467,7 @@ async function runPass1(
       // 上限で切り詰め・省略した値は、page_treeモードと同じメタcalloutで本文冒頭に全文を退避する
       // （該当キーのみ。正常に入ったプロパティまで重複させない）
       if (row.issues.length > 0) {
-        const retained: Record<string, unknown> = {};
+        const retained = Object.create(null) as Record<string, unknown>; // キーは frontmatter 由来
         for (const issue of row.issues) {
           retained[issue.key] = fields[issue.key];
           report.push({ category: 'downgraded', path: note.path, message: `プロパティ "${issue.key}": ${issue.message}` });
@@ -466,6 +486,18 @@ async function runPass1(
     // frontmatter の icon / cover（banner）をページのアイコン・カバーに反映する（#113）。
     // 反映できたキーはメタ callout から除き、解釈できない値（Iconize のアイコン名等）はそのまま残す
     const decoration = dryRun ? {} : await resolvePageDecoration(api, inventory, note, vaultPath, report);
+    // アイコン・カバーを反映できなくても本文の移行は続ける（Notion が受け付けない URL が
+    // frontmatter に書かれているだけで、ノート全体を失敗にしない）
+    const applyDecoration = async (pageId: string): Promise<void> => {
+      if (!decoration.icon && !decoration.cover) return;
+      try {
+        await api.updatePageProperties(pageId, {}, decoration);
+      } catch (err) {
+        if (err instanceof NotionBlockLimitError) throw err;
+        report.push({ category: 'warning', path: note.path, message: `アイコン・カバーを設定できませんでした: ${String(err)}` });
+      }
+    };
+    let createdPage: { id: string; url: string } | undefined;
     if (!(container.kind === 'database' && container.dataSourceId)) {
       const omit = new Set<string>();
       if (decoration.icon) omit.add('icon');
@@ -500,13 +532,15 @@ async function runPass1(
         return;
       }
 
-      if (existing?.pageId && existing.status !== 'failed') {
-        // 既存ページがあり本文が変わった（resume 時にノートを編集していた）: 新規作成せず
+      if (existing?.pageId) {
+        // 既存ページがあり本文が変わった（resume 時にノートを編集していた）、または前回ページを作った
+        // 直後の処理で失敗した（status: 'failed' でも pageId が残っている）: 新規作成せず
         // 同じページを更新する（#105）。従来は別ページを作って旧ページが孤立していた。
         // 子ページ/DB を含むページの replace_content は Notion 側が validation_error にする
         // （allow_deleting_content を付けない）ため、その場合は警告して state を据え置く
         try {
-          await api.updatePageProperties(existing.pageId, properties, decoration);
+          await api.updatePageProperties(existing.pageId, properties);
+          await applyDecoration(existing.pageId);
           await api.updatePageMarkdown(existing.pageId, { type: 'replace_content', replace_content: { new_str: chunks[0] ?? '' } });
           for (const chunk of chunks.slice(1)) {
             await api.updatePageMarkdown(existing.pageId, { type: 'insert_content', insert_content: { content: chunk, position: { type: 'end' } } });
@@ -520,7 +554,13 @@ async function runPass1(
         }
         // 添付・リンクは新しい本文のプレースホルダーに対して Pass2/3 で再解決する
         await state.setNote(note.path, { status: 'created', pageId: existing.pageId, pageUrl: existing.pageUrl, contentHash: hash });
-        report.push({ category: 'downgraded', path: note.path, message: '前回の移行後に変更されたため、Notion 上の同じページの本文を置き換えました' });
+        report.push({
+          category: 'downgraded',
+          path: note.path,
+          message: existing.status === 'failed'
+            ? '前回はページ作成の途中で失敗したため、Notion 上の同じページの本文を書き直しました'
+            : '前回の移行後に変更されたため、Notion 上の同じページの本文を置き換えました',
+        });
         done += 1;
         onProgress?.(done, total, note.path);
         return;
@@ -536,7 +576,8 @@ async function runPass1(
       }
       // 実ワークスペース確認（2026-09-21）: POST /pages（markdown）に cover を同梱しても反映されない
       // ケースがあったため、装飾は作成後に PATCH /pages/:id で別途適用する
-      if (decoration.icon || decoration.cover) await api.updatePageProperties(page.id, {}, decoration);
+      createdPage = page;
+      await applyDecoration(page.id);
       for (const chunk of chunks.slice(1)) {
         await api.updatePageMarkdown(
           page.id,
@@ -550,7 +591,15 @@ async function runPass1(
       // リクエストを送らず即座に中断する。このノートの state は未着手のまま残すため、
       // プラン変更後に resume すればここから続きを処理できる。
       if (err instanceof NotionBlockLimitError) throw err;
-      await state.setNote(note.path, { status: 'failed', contentHash: hash, error: String(err) });
+      // ページを作った後の処理で失敗したときは、ページの ID を残す。残さないと resume のたびに
+      // 新しいページが作られ、前のページが Notion に取り残される。contentHash は付けないので、
+      // 次回は「更新が必要なノート」として同じページの本文を書き直す
+      await state.setNote(
+        note.path,
+        createdPage
+          ? { status: 'failed', pageId: createdPage.id, pageUrl: createdPage.url, error: String(err) }
+          : { status: 'failed', contentHash: hash, error: String(err) },
+      );
       report.push({ category: 'warning', path: note.path, message: `ページ作成に失敗: ${String(err)}` });
     }
     done += 1;
@@ -593,11 +642,13 @@ async function resolveDeferredLinks(opts: MigratorOptions, report: ReportEntry[]
       return;
     }
     const done = new Set<DeferredLink>();
+    // ブロックの更新に失敗したリンク。保留のまま残して次回の resume でやり直す
+    const failed = new Set<DeferredLink>();
     for (const block of blocks) {
       const payload = block[block.type] as { rich_text?: RichTextRun[] } | undefined;
       let runs = payload?.rich_text;
       if (!Array.isArray(runs)) continue;
-      let changed = false;
+      const touched: DeferredLink[] = [];
       for (const d of ready) {
         const url = state.getNote(d.targetPath)!.pageUrl!;
         const next: RichTextRun[] = [];
@@ -609,24 +660,32 @@ async function resolveDeferredLinks(opts: MigratorOptions, report: ReportEntry[]
               if (piece) next.push({ ...r, text: { ...r.text!, content: piece }, plain_text: piece });
               if (i < pieces.length - 1) next.push({ ...r, text: { content: d.displayText, link: { url } }, plain_text: d.displayText, href: url });
             });
-            changed = true;
-            done.add(d);
+            if (!touched.includes(d)) touched.push(d);
           } else {
             next.push(r);
           }
         }
         runs = next;
       }
-      if (changed) {
+      if (touched.length > 0) {
         const clean = runs.map(({ plain_text: _p, href: _h, ...rest }) => rest);
-        await api.updateBlock(block.id, { [block.type]: { rich_text: clean } });
+        try {
+          await api.updateBlock(block.id, { [block.type]: { rich_text: clean } });
+          for (const d of touched) done.add(d);
+        } catch (err) {
+          // 1 つのブロックを更新できないだけで移行全体を止めない（以前はここで例外が上まで伝わり、
+          // レポートも添付の処理も行われず、resume のたびに同じ場所で止まっていた）
+          if (err instanceof NotionBlockLimitError) throw err;
+          for (const d of touched) failed.add(d);
+          report.push({ category: 'warning', path: note.path, message: `保留していたリンクを書き換えられませんでした（次回の resume で再試行します）: ${String(err)}` });
+        }
       }
     }
-    for (const d of ready.filter((x) => !done.has(x))) {
+    for (const d of ready.filter((x) => !done.has(x) && !failed.has(x))) {
       report.push({ category: 'warning', path: note.path, message: `保留していたリンク "${d.text}" を本文中で見つけられず書き換えられませんでした（書式が一部だけ変わっている等）` });
     }
     // 書き換えた・見つからなかったものは保留を解除し、リンク先がまだ未作成のものだけ次回に残す
-    const stillWaiting = deferred.filter((d) => !ready.includes(d));
+    const stillWaiting = deferred.filter((d) => !ready.includes(d) || (failed.has(d) && !done.has(d)));
     await state.setNote(note.path, { ...state.getNote(note.path)!, deferredLinks: stillWaiting.length > 0 ? stillWaiting : undefined });
   });
 }
@@ -1098,7 +1157,11 @@ async function runPass3(opts: MigratorOptions, report: ReportEntry[]): Promise<v
           // 過去の実行で正常に貼り付け済みでも記録が残っていない。ファイル自体が
           // 既に'attached'なら「見つからない」のは過去の正常完了である可能性が高いため、
           // 誤警告にせず記録だけ補完する（自己修復）。
-          if (existingFile?.status === 'attached') {
+          // ただし対象は旧形式の state のノート（完了済みで attachedPlaceholders の記録が無い）だけに限る。
+          // 同じファイルを別のノートが貼り付け済みというだけで補完すると、このノートに貼れていない
+          // 添付まで「貼り付け済み」と記録され、警告も出ず、resume でも再試行されなくなる
+          const legacyNote = noteState.status === 'done' && noteState.attachedPlaceholders === undefined;
+          if (legacyNote && existingFile?.status === 'attached') {
             attachedPlaceholders.add(file.placeholder);
             await state.setNote(note.path, { ...state.getNote(note.path)!, attachedPlaceholders: [...attachedPlaceholders] });
             continue;

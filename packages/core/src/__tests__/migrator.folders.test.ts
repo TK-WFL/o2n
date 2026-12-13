@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runMigration } from '../migrator.js';
+import { parseMigrationPlan } from '../schemas.js';
+import { StateStore } from '../state.js';
 import { createMockServer, setupMigration } from './helpers/mock-notion.js';
 
 let tmpDir: string;
@@ -46,5 +48,82 @@ describe('中間フォルダの階層（#135）', () => {
     await runMigration({ vaultPath: tmpDir, plan: second.plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
     expect(mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages').length).toBe(before);
     expect(second.state.snapshot.folders?.['Projects']).toBeUndefined();
+  });
+});
+
+describe('フォルダの作成に失敗したとき', () => {
+  it('配下のノートとサブフォルダをルート直下に作らず、resume で正しい階層に作る', async () => {
+    await fs.writeFile(path.join(tmpDir, 'root.md'), '# root');
+    const mock = createMockServer();
+    let failNext = true;
+    const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
+      const p = new URL(String(url)).pathname;
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { markdown?: string }) : undefined;
+      // 最初のフォルダページ（Projects）の作成だけ失敗させる
+      if (failNext && init?.method === 'POST' && p === '/v1/pages' && body?.markdown === undefined) {
+        failNext = false;
+        return new Response(JSON.stringify({ code: 'validation_error', message: 'transient' }), { status: 400 });
+      }
+      return mock.fetchImpl(url, init);
+    }) as typeof fetch;
+    const parentsOf = () => mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages').map((c) => (c.body as { parent: { page_id: string } }).parent.page_id);
+
+    const first = await setupMigration(tmpDir, fetchImpl);
+    const report1 = await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
+
+    // ルート直下に作られたのは、どのフォルダにも属さない root.md だけ
+    expect(parentsOf()).toEqual(['root-page']);
+    expect(first.state.getNote('root.md')?.status).toBe('done');
+    expect(first.state.getNote('Projects/Alpha/a.md')).toBeUndefined();
+    expect(first.state.getFolder('Projects')?.status).toBe('failed');
+    expect(first.state.getFolder('Projects/Alpha')).toBeUndefined();
+    expect(report1.some((e) => e.category === 'warning' && e.path === 'Projects' && e.message.includes('resume'))).toBe(true);
+
+    const second = await setupMigration(tmpDir, fetchImpl);
+    await runMigration({ vaultPath: tmpDir, plan: second.plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
+
+    const projects = second.state.getFolder('Projects')!;
+    const alpha = second.state.getFolder('Projects/Alpha')!;
+    expect(projects.status).toBe('created');
+    expect(alpha.status).toBe('created');
+    const created = mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages');
+    const noteA = created.find((c) => String((c.body as { markdown?: string }).markdown ?? '').includes('# a'));
+    expect((noteA!.body as { parent: { page_id: string } }).parent.page_id).toBe(alpha.notionId);
+    expect(second.state.getNote('Projects/Alpha/a.md')?.status).toBe('done');
+    // ルート直下への作成は増えていない（Projects ページ自身を除く）
+    expect(parentsOf().filter((id) => id === 'root-page').length).toBe(2);
+  });
+});
+
+describe('Object.prototype と同名のフォルダ', () => {
+  it('constructor / __proto__ というフォルダがある vault を scan → plan → dry-run → 移行 → resume できる', async () => {
+    for (const d of ['constructor', '__proto__']) await fs.mkdir(path.join(tmpDir, d), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'constructor', 'c.md'), '---\nkind: x\nconstructor: 1\n---\n# c');
+    for (const n of ['p1', 'p2']) await fs.writeFile(path.join(tmpDir, '__proto__', `${n}.md`), `---\nkind: y\nstatus: open\nrank: 1\n---\n# ${n}`);
+    const mock = createMockServer();
+    const first = await setupMigration(tmpDir, mock.fetchImpl);
+    expect(first.plan.folders.find((f) => f.folderPath === '__proto__')?.mode).toBe('database');
+    // plan.json に書いて読み直しても、__proto__ フォルダのプロパティ対応が残る
+    const plan = parseMigrationPlan(JSON.parse(JSON.stringify(first.plan)));
+    expect(plan.frontmatterMappings['__proto__']?.map((m) => m.key).sort()).toEqual(['kind', 'rank', 'status']);
+    expect(plan.frontmatterMappings['constructor']).toBeUndefined();
+
+    const dryState = await StateStore.load(tmpDir, 'root-page', { readOnly: true });
+    await runMigration({ vaultPath: tmpDir, plan, inventory: first.inventory, api: first.api, state: dryState, dryRun: true });
+
+    await runMigration({ vaultPath: tmpDir, plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
+    const db = mock.calls.find((c) => c.method === 'POST' && c.path === '/databases');
+    expect(Object.keys((db?.body as { initial_data_source: { properties: object } }).initial_data_source.properties).sort()).toEqual(['Name', 'kind', 'rank', 'status']);
+    expect(first.state.getFolder('__proto__')?.kind).toBe('database');
+    expect(first.state.getFolder('constructor')?.kind).toBe('page');
+    expect(first.state.getFolder('toString')).toBeUndefined();
+
+    // state.json を読み直しても __proto__ フォルダの記録が残り、resume で何も作り直さない
+    const creates = () => mock.calls.filter((c) => c.method === 'POST' && (c.path === '/pages' || c.path === '/databases')).length;
+    const before = creates();
+    const second = await setupMigration(tmpDir, mock.fetchImpl);
+    expect(second.state.getFolder('__proto__')?.notionId).toBe(first.state.getFolder('__proto__')?.notionId);
+    await runMigration({ vaultPath: tmpDir, plan, inventory: second.inventory, api: second.api, state: second.state, dryRun: false });
+    expect(creates()).toBe(before);
   });
 });
