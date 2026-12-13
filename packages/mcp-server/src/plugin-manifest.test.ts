@@ -178,20 +178,7 @@ describe('plugin/ (o2n): the edition submitted to the directory has no MCP serve
     }
   });
 
-  it('スキルが呼ぶ CLI のサブコマンドとオプションは、CLI に実在する', async () => {
-    const cli = await fs.readFile(path.join(repoRoot, 'packages', 'cli', 'src', 'index.ts'), 'utf-8');
-    const commands = new Set([...cli.matchAll(/\.command\('([a-z-]+)'\)/g)].map((m) => m[1]));
-    const options = new Set([...cli.matchAll(/\.option\('(--[a-z-]+)/g)].map((m) => m[1]));
-    const texts = await pluginTexts(pluginRoot);
-    const calls = texts.flatMap(({ file, text }) =>
-      [...text.matchAll(/npx -y @tk_wfl\/o2n-cli@\S+ ([a-z-]+)([^\n`]*)/g)].map((m) => ({ file, command: m[1], rest: m[2] })),
-    );
-    expect(calls.length).toBeGreaterThan(0);
-    for (const { file, command, rest } of calls) {
-      expect(commands, `${file}: ${command}`).toContain(command);
-      for (const option of rest.match(/--[a-z-]+/g) ?? []) expect(options, `${file}: ${command} ${option}`).toContain(option);
-    }
-  });
+  // スキルに書いたコマンドが CLI の定義で通ることは、packages/cli/src/docs-commands.test.ts で確かめる
 
   it('o2n-mcp は名前とリポジトリの README で案内し、入れ方やアドレスは書かない（#319）', async () => {
     // ディレクトリは、プラグインが宣言していない MCP サーバーを追加させる文を Blocking にする
