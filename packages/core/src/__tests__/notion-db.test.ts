@@ -113,6 +113,18 @@ describe('buildRowProperties: Notion の値上限（#67）', () => {
     expect(issues).toEqual([]);
   });
 
+  it('日付と時刻の間が半角スペースの値（Obsidian 1.16 で日時扱い）は T にして通す', () => {
+    const { properties, issues } = buildRowProperties({ due: '2026-08-20 21:41' }, [mapping('due', 'date')], 't');
+    expect(properties.due).toEqual({ date: { start: '2026-08-20T21:41' } });
+    expect(issues).toEqual([]);
+  });
+
+  it('実在しない日付（2026-02-31）は Notion に送らず省略して issue を返す', () => {
+    const { properties, issues } = buildRowProperties({ due: '2026-02-31' }, [mapping('due', 'date')], 't');
+    expect(properties.due).toBeUndefined();
+    expect(issues[0]!.message).toContain('2026-02-31');
+  });
+
   it('number として解釈できない値は省略して issue を返す', () => {
     const { properties, issues } = buildRowProperties({ count: 'many' }, [mapping('count', 'number')], 't');
     expect(properties.count).toBeUndefined();
