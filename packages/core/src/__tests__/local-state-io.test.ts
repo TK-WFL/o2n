@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   atomicWriteRegularFileNoFollow,
   atomicWriteVaultStateFile,
@@ -9,6 +9,12 @@ import {
   readVaultStateFile,
   validateTrustedDirectoryAncestry,
 } from '../local-state-io.js';
+
+/**
+ * Windows の fs.Stats.mode は owner/group/other を区別せず、chmod も読み取り専用の属性しか変えない。
+ * 権限ビットで拒否・縮小することを確かめるテストは POSIX だけで動かし、読み書きそのものは Windows でも確かめる（#323）
+ */
+const posixModes = process.platform !== 'win32';
 
 let testRoot: string;
 let vaultPath: string;
@@ -21,6 +27,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(testRoot, { recursive: true, force: true });
 });
 
@@ -79,10 +86,34 @@ describe('vault local state I/O', () => {
     await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
 
     expect(await readVaultStateFile(vaultPath, 'state.json')).toBe('{"version":2}');
+    if (!posixModes) return;
     const directoryStat = await fs.stat(path.join(vaultPath, '.o2n'));
     const fileStat = await fs.stat(path.join(vaultPath, '.o2n', 'state.json'));
     expect(directoryStat.mode & 0o777).toBe(0o700);
     expect(fileStat.mode & 0o777).toBe(0o600);
+  });
+
+  // Windows は、誰かが開いている最中のファイルへの rename を拒否する（EPERM）。移行中に migration_status が
+  // state.json を読むのと保存が重なると起きる。開いているのは短い間なので、保存は少し待ってやり直す（#323）。
+  // 最初の rename が必ず「開かれている最中」になるよう、rename を1回試したあとで読み取り側を閉じる
+  it('読み取りで開かれている最中のstate.jsonも置き換えられる', async () => {
+    await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":1}');
+    const reader = await fs.open(path.join(vaultPath, '.o2n', 'state.json'), 'r');
+    const rename = fs.rename.bind(fs);
+    let attempts = 0;
+    vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      attempts += 1;
+      try {
+        await rename(from, to);
+      } finally {
+        if (attempts === 1) await reader.close();
+      }
+    });
+
+    await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+
+    expect(await readVaultStateFile(vaultPath, 'state.json')).toBe('{"version":2}');
+    expect(await fs.readdir(path.join(vaultPath, '.o2n'))).toEqual(['state.json']);
   });
 
   it.each(['plan.json', 'report.md', 'state.json'] as const)(
@@ -96,6 +127,7 @@ describe('vault local state I/O', () => {
       await fs.chmod(filePath, 0o644);
 
       await expect(readVaultStateFile(vaultPath, fileName)).resolves.toBe('legacy content');
+      if (!posixModes) return;
       expect((await fs.stat(stateDirectory)).mode & 0o777).toBe(0o700);
       expect((await fs.stat(filePath)).mode & 0o777).toBe(0o600);
     },
@@ -110,12 +142,14 @@ describe('vault local state I/O', () => {
 
       await atomicWriteVaultStateFile(vaultPath, fileName, 'new content');
 
+      expect(await readVaultStateFile(vaultPath, fileName)).toBe('new content');
+      if (!posixModes) return;
       expect((await fs.stat(stateDirectory)).mode & 0o777).toBe(0o700);
       expect((await fs.stat(path.join(stateDirectory, fileName))).mode & 0o777).toBe(0o600);
     },
   );
 
-  it.each([0o775, 0o777])(
+  it.skipIf(!posixModes).each([0o775, 0o777])(
     'group/other writableなlegacy .o2n (%o)を移行せず拒否する',
     async (legacyMode) => {
       const stateDirectory = path.join(vaultPath, '.o2n');
@@ -129,7 +163,7 @@ describe('vault local state I/O', () => {
     },
   );
 
-  it('legacy .o2n mode縮小直前のidentity raceを拒否する', async () => {
+  it.skipIf(!posixModes)('legacy .o2n mode縮小直前のidentity raceを拒否する', async () => {
     const stateDirectory = path.join(vaultPath, '.o2n');
     const movedDirectory = path.join(vaultPath, '.o2n-before-tighten');
     await fs.mkdir(stateDirectory, { mode: 0o755 });
@@ -206,7 +240,7 @@ describe('vault local state I/O', () => {
     },
   );
 
-  it('user-owned 0777 non-sticky ancestorを拒否する', async () => {
+  it.skipIf(!posixModes)('user-owned 0777 non-sticky ancestorを拒否する', async () => {
     const writableAncestor = path.join(testRoot, 'writable-ancestor');
     const planPath = path.join(writableAncestor, 'existing', 'plan.json');
     const untrustedVault = path.join(writableAncestor, 'vault');
@@ -224,7 +258,7 @@ describe('vault local state I/O', () => {
     ).rejects.toThrow();
   });
 
-  it('user-owned writable sticky ancestorをroot sticky例外として扱わない', async () => {
+  it.skipIf(!posixModes)('user-owned writable sticky ancestorをroot sticky例外として扱わない', async () => {
     const writableSticky = path.join(testRoot, 'user-sticky');
     await fs.mkdir(writableSticky, { mode: 0o700 });
     await fs.chmod(writableSticky, 0o1777);
@@ -353,7 +387,8 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(outputPath, 'utf-8')).toBe('{"version":1}');
   });
 
-  it('temp open後にparentが差し替えられたら秘密を書かず別inodeをcleanupしない', async () => {
+  // Windows では、開いているファイルのあるディレクトリを rename できないので、この差し替えは起こせない
+  it.skipIf(!posixModes)('temp open後にparentが差し替えられたら秘密を書かず別inodeをcleanupしない', async () => {
     const stateDirectory = path.join(vaultPath, '.o2n');
     const movedDirectory = path.join(vaultPath, '.o2n-moved');
     let attackerTemporary = '';
@@ -416,7 +451,7 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(hardlinkPath, 'utf-8')).toBe('');
   });
 
-  it('owner検証なしでも0644 tempを拒否して書き込まない', async () => {
+  it.skipIf(!posixModes)('owner検証なしでも0644 tempを拒否して書き込まない', async () => {
     let temporaryPath = '';
 
     await expect(
@@ -433,7 +468,7 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(temporaryPath, 'utf-8')).toBe('');
   });
 
-  it('owner検証なしでもrename後destinationが0644なら成功扱いしない', async () => {
+  it.skipIf(!posixModes)('owner検証なしでもrename後destinationが0644なら成功扱いしない', async () => {
     let destinationPath = '';
 
     await expect(
@@ -454,8 +489,9 @@ describe('vault local state I/O', () => {
     await atomicWriteVaultStateFile(vaultPath, 'report.md', 'safe report');
 
     const destinationPath = path.join(vaultPath, '.o2n', 'report.md');
-    expect((await fs.stat(destinationPath)).mode & 0o777).toBe(0o600);
     expect(await fs.readFile(destinationPath, 'utf-8')).toBe('safe report');
+    if (!posixModes) return;
+    expect((await fs.stat(destinationPath)).mode & 0o777).toBe(0o600);
   });
 });
 
@@ -481,5 +517,62 @@ describe('Windows互換性（回帰テスト）', () => {
     const filePath = path.join(testRoot, 'win32-file.txt');
     await atomicWriteRegularFileNoFollow(filePath, 'windows content');
     await expect(readRegularFileNoFollow(filePath)).resolves.toBe('windows content');
+  });
+
+  /** rename を、最初の failures 回だけ code のエラーで失敗させる。呼ばれた回数を返す関数を返す */
+  function failRename(code: string, failures: number): () => number {
+    const rename = fs.rename.bind(fs);
+    let calls = 0;
+    vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      calls += 1;
+      if (calls <= failures) throw Object.assign(new Error(`${code}: rename`), { code, syscall: 'rename' });
+      await rename(from, to);
+    });
+    return () => calls;
+  }
+
+  it.each(['EPERM', 'EACCES', 'EBUSY'])(
+    'process.platform=win32では、置き換え先が開かれていてrenameが%sになっても、待ってやり直す（#323）',
+    async (code) => {
+      setPlatform('win32');
+      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":1}');
+      const calls = failRename(code, 2);
+
+      await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+
+      expect(calls()).toBe(3);
+      await expect(readVaultStateFile(vaultPath, 'state.json')).resolves.toBe('{"version":2}');
+    },
+  );
+
+  it('process.platform=win32でも、空くのを待てば済むエラー以外はやり直さない', async () => {
+    setPlatform('win32');
+    const calls = failRename('ENOSPC', 1);
+
+    await expect(atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}')).rejects.toMatchObject({ code: 'ENOSPC' });
+    expect(calls()).toBe(1);
+  });
+
+  it('process.platform=win32で開かれたままなら、やり直しを打ち切って元のエラーを返す', async () => {
+    setPlatform('win32');
+    vi.useFakeTimers();
+    try {
+      const calls = failRename('EPERM', Number.POSITIVE_INFINITY);
+      const write = atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
+      const outcome = expect(write).rejects.toMatchObject({ code: 'EPERM' });
+      // 実際のファイル操作の合間に、待ち時間のタイマーだけを進める
+      while (calls() < 10) await vi.advanceTimersByTimeAsync(500);
+      await outcome;
+      expect(calls()).toBe(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.skipIf(originalPlatform === 'win32')('Windows以外では、renameのEPERMを待たずにそのまま返す', async () => {
+    const calls = failRename('EPERM', 1);
+
+    await expect(atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}')).rejects.toMatchObject({ code: 'EPERM' });
+    expect(calls()).toBe(1);
   });
 });

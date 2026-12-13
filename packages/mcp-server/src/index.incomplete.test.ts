@@ -93,20 +93,24 @@ describe('移行ジョブの結果に失敗・未完了の件数を出す', () =
   it('リンク解決に失敗したノートが残った本実行は、未完了の件数と resume_migration の案内を返す', async () => {
     vi.stubGlobal('fetch', fakeNotionFetch(true));
     const status = await runMigration(false);
-    expect(status.noteStatusCounts).toEqual({ created: 1, done: 1 });
+    // ジョブの結果を先に確かめる。ジョブがエラーで止まったとき、件数の違いではなくエラーの内容が出る
+    expect(status.job.error).toBeUndefined();
     expect(status.job).toMatchObject({ status: 'done', failed: 0, incomplete: 1 });
+    expect(status.noteStatusCounts).toEqual({ created: 1, done: 1 });
     expect(status.job.warning).toContain('resume_migration');
   });
 
   it('すべて終わった本実行と dry-run には付けない', async () => {
     vi.stubGlobal('fetch', fakeNotionFetch(false));
     const dry = await runMigration(true);
-    expect(dry.job.status).toBe('done');
+    expect(dry.job.error).toBeUndefined();
+    expect(dry.job).toMatchObject({ status: 'done' });
     expect(dry.job).not.toHaveProperty('warning');
     const real = await runMigration(false);
-    expect(real.noteStatusCounts).toEqual({ done: 2 });
-    expect(real.job.status).toBe('done');
+    expect(real.job.error).toBeUndefined();
+    expect(real.job).toMatchObject({ status: 'done' });
     expect(real.job).not.toHaveProperty('warning');
     expect(real.job).not.toHaveProperty('incomplete');
+    expect(real.noteStatusCounts).toEqual({ done: 2 });
   });
 });

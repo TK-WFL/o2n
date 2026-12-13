@@ -683,6 +683,32 @@ async function verifyRenamedDestination(
   }
 }
 
+/**
+ * rename した結果を確実に残すため、親ディレクトリを fsync する。
+ *
+ * Windows対応: Windowsではディレクトリのhandleをfsyncできない（読み取り用に開いたhandleへの
+ * FlushFileBuffersはEPERMになり、ディレクトリを書き込み用に開くこともできない）。
+ * renameの永続化をディレクトリのfsyncで保証する仕組み自体がWindowsには無いので、win32では省く
+ * （一時ファイルの中身は、rename前にファイル自身のfsyncで書き出してある）。
+ */
+async function syncDirectory(directory: OpenDirectory): Promise<void> {
+  if (process.platform === 'win32') return;
+  await directory.handle.sync();
+}
+
+/**
+ * Windows対応: Windowsは、置き換え先のファイルを誰かが開いている間のrenameを拒否する（EPERM / EACCES / EBUSY）。
+ * 開いているのは、移行中にstate.jsonを読むmigration_statusや、ウイルス対策・同期のソフトで、どれも短い間で閉じる。
+ * 一度の重なりで保存（ひいては移行）を止めないよう、間を空けてやり直す。合計で約2秒待っても空かなければ、元のエラーを返す
+ */
+const WINDOWS_RENAME_RETRY_DELAYS_MS = [10, 20, 40, 80, 150, 250, 400, 500, 500];
+const WINDOWS_DESTINATION_BUSY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+function isWindowsDestinationBusyError(error: unknown): boolean {
+  if (process.platform !== 'win32') return false;
+  return WINDOWS_DESTINATION_BUSY_CODES.has((error as NodeJS.ErrnoException).code ?? '');
+}
+
 async function atomicWriteToDirectory(
   directory: OpenDirectory,
   fileName: string,
@@ -736,14 +762,22 @@ async function atomicWriteToDirectory(
   if (!temporaryIdentity) {
     throw securityError(temporary, '一時ファイルのidentityを取得できませんでした');
   }
-  await assertTrustedAncestryUnchanged(directory);
-  await assertRegularDestination(destination);
-  const beforeRename = await fs.lstat(temporary);
-  assertSingleLinkIdentity(temporary, temporaryIdentity, beforeRename);
-  await fs.rename(temporary, destination);
+  for (let attempt = 0; ; attempt += 1) {
+    await assertTrustedAncestryUnchanged(directory);
+    await assertRegularDestination(destination);
+    const beforeRename = await fs.lstat(temporary);
+    assertSingleLinkIdentity(temporary, temporaryIdentity, beforeRename);
+    try {
+      await fs.rename(temporary, destination);
+      break;
+    } catch (error) {
+      if (attempt >= WINDOWS_RENAME_RETRY_DELAYS_MS.length || !isWindowsDestinationBusyError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, WINDOWS_RENAME_RETRY_DELAYS_MS[attempt]));
+    }
+  }
   await options.testHooks?.afterRename?.(hookContext);
   await verifyRenamedDestination(directory, destination, temporaryIdentity, mode);
-  await directory.handle.sync();
+  await syncDirectory(directory);
 }
 
 export async function readVaultStateFile(
