@@ -94,6 +94,7 @@ describe('移行ジョブの結果に失敗・未完了の件数を出す', () =
     vi.stubGlobal('fetch', fakeNotionFetch(true));
     const status = await runMigration(false);
     // ジョブの結果を先に確かめる。ジョブがエラーで止まったとき、件数の違いではなくエラーの内容が出る
+    expect(status.job.error).toBeUndefined();
     expect(status.job).toMatchObject({ status: 'done', failed: 0, incomplete: 1 });
     expect(status.noteStatusCounts).toEqual({ created: 1, done: 1 });
     expect(status.job.warning).toContain('resume_migration');
@@ -102,9 +103,11 @@ describe('移行ジョブの結果に失敗・未完了の件数を出す', () =
   it('すべて終わった本実行と dry-run には付けない', async () => {
     vi.stubGlobal('fetch', fakeNotionFetch(false));
     const dry = await runMigration(true);
+    expect(dry.job.error).toBeUndefined();
     expect(dry.job).toMatchObject({ status: 'done' });
     expect(dry.job).not.toHaveProperty('warning');
     const real = await runMigration(false);
+    expect(real.job.error).toBeUndefined();
     expect(real.job).toMatchObject({ status: 'done' });
     expect(real.job).not.toHaveProperty('warning');
     expect(real.job).not.toHaveProperty('incomplete');
