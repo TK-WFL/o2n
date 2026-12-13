@@ -10,7 +10,7 @@ Move an entire vault to Notion while keeping links, folder hierarchy, frontmatte
 [![npm](https://img.shields.io/npm/v/@tk_wfl/o2n-mcp-server?label=o2n-mcp-server&color=cb3837&logo=npm)](https://www.npmjs.com/package/@tk_wfl/o2n-mcp-server)
 [![CI](https://github.com/TK-WFL/o2n/actions/workflows/ci.yml/badge.svg)](https://github.com/TK-WFL/o2n/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node](https://img.shields.io/badge/node-%5E22.22.2%20%7C%7C%20%3E%3D24.15-339933?logo=node.js&logoColor=white)
+![Node](https://img.shields.io/badge/node-%5E22.22.2%20%7C%7C%20%5E24.15%20%7C%7C%20%3E%3D26-339933?logo=node.js&logoColor=white)
 
 English | [日本語](README.md)
 
@@ -38,7 +38,7 @@ Notion's built-in import does not understand Obsidian-specific syntax, so the bi
 
 ## 🚀 Get started in 3 minutes
 
-**You need**: Node.js 22.22.2 or later (24.15 or later on Node 24), a Notion token, and an Obsidian vault (the o2n-mcp plugin and the MCP server only accept vaults that contain a `.obsidian` folder)
+**You need**: Node.js 22.22.2+ on 22, 24.15+ on 24, or 26 and later (Node 23 and 25 are not supported), a Notion token, and an Obsidian vault (the o2n-mcp plugin and the MCP server only accept vaults that contain a `.obsidian` folder)
 
 The steps below use `npx`. If you install it with `npm i -g @tk_wfl/o2n-cli`, you can type `o2n` instead of `npx @tk_wfl/o2n-cli` (that is what `o2n …` means on this page).
 
@@ -86,7 +86,7 @@ If it stops halfway, `npx @tk_wfl/o2n-cli resume <vaultPath>` continues where it
 | `plan <vault>` | Create the migration plan (`.o2n/plan.json`) interactively | `--parent <id>` `--yes` `--embed-mode inline` `--link-style link` `--no-inline-fields` `--out <path>` |
 | `migrate <vault>` | Migrate according to the plan | `--dry-run` `--plan <path>` `--parent <id>` `--quiet` `--verbose` |
 | `resume <vault>` | Continue an interrupted or failed migration (idempotent) | `--quiet` `--verbose` |
-| `verify <vault>` | Reconcile state with the vault; `--deep` also checks the real Notion pages | `--deep` `--json` |
+| `verify <vault>` | Reconcile state with the vault; `--deep` also checks the real Notion pages (missing or trashed pages, missing attachments or headings, leftover link or attachment placeholders) | `--deep` `--json` |
 | `report <vault>` | Show the latest report (`.o2n/report.md`) | |
 | `login --token` | Save the Notion token (input is hidden) | |
 | `logout` | Delete the saved token and disconnect from Notion | |
@@ -252,21 +252,26 @@ Register `npx -y @tk_wfl/o2n-mcp-server` in the MCP settings of Claude Desktop /
 | `![[image.png\|300]]` `![fig](img/a.png)` `[doc](a.pdf)` `[[sheet.xlsx]]` | Uploaded and placed as image / PDF / audio / video / file blocks. Any format such as docx, xlsx, pptx, zip or csv (types Notion rejects are reported) |
 | `![alt](https://…)` (external image URL) | Image block (not downloaded). Images inside lists, quotes, tables or headings, and linked images, can't be image blocks in Notion, so they become links and are reported |
 | `[text](note.md#heading)` | Resolved like a wikilink (`.MD` too) |
-| frontmatter | page_tree: leading metadata callout / database: properties (title, rich_text, number, checkbox, date, multi_select, url) |
+| frontmatter | page_tree: leading metadata callout / database: properties (title, rich_text, number, checkbox, date, multi_select, url). Both `2026-08-20` and `2026-08-20 21:41` (Obsidian 1.16 format) become dates; impossible dates are not sent and stay in the leading callout |
 | `icon` `cover` `banner` | Page icon (emoji, URL, vault image) and cover (URL, vault image) |
 | `tags` (list or `a, b`) | multi_select |
 | Dataview `key:: value` `[key:: value]` | Database properties in database mode (frontmatter wins; disable with `plan --no-inline-fields`) |
-| `> [!type]` callouts | All 13 types and aliases mapped to color/icon. `[!type]-` becomes a toggle. Code blocks and nesting are kept. Custom types get the default look; metadata after `\|` (`[!type\|no-icon]`) is dropped |
+| `> [!type]` callouts | All 13 types and aliases mapped to color/icon. `[!type]-` becomes a toggle. Code blocks and nesting are kept. Custom types (hyphenated ones such as `my-type` too) get the default look; metadata after `\|` (`[!type\|no-icon]`) is dropped |
 | `==text==` `==🔴text==` | Highlight (colored highlights keep their color) |
 | `- [ ]` `- [x]` | To-do. `[/]` `[-]` etc. are normalized to unchecked with the original marker kept in the text |
 | `#` … `####` | Headings (h5/h6 are downgraded to h4 and recorded) |
-| Math `$…$` `$$…$$`, mermaid | Passed through (a one-line `$$…$$` also becomes an equation block) |
+| Math `$…$` `$$…$$`, mermaid | `$…$` becomes inline math and `$$…$$` an equation block (one-line ones too). mermaid stays a code block |
 | `%% comments %%` `<!-- comments -->` | Removed (even across code blocks) |
 | `[^1]` footnotes, `^[inline footnotes]` | Expanded inline (references without a definition and unused definitions stay as text) |
 | Trailing block IDs `^abc123` | Removed (hidden in Obsidian too) |
 | Inline code and code blocks | Left untouched |
 | Excalidraw notes | Migrated as the exported image (`.png` / `.svg`) when one exists, otherwise skipped |
 | `.canvas` `.base`, Dataview results | Unsupported (recorded in the report) |
+
+Because of how Notion works, two things look different from Obsidian (nothing is lost):
+
+- Text that looks like a domain, such as `memo.md` in a sentence, is turned into a link to `http://memo.md` by Notion
+- Code blocks without a language, or with one Notion doesn't know such as `dataview`, are shown as another language (for example JavaScript) in Notion
 
 </details>
 
@@ -278,6 +283,7 @@ If 60%+ of a folder's direct notes share 3 or more frontmatter keys, o2n **sugge
 
 - **Estimate**: 1,000 notes + 500 attachments ≈ 4,000–5,000 API calls ≈ 30–40 minutes (default 2 req/s)
 - On Business or higher, `O2N_REQUESTS_PER_SECOND=8` (1–10) shortens the run; notes are processed with the same parallelism (page order is preserved). 429 responses are honored via `Retry-After`
+- When a write fails with a 5xx error, o2n does not resend it automatically, so pages and content are never created twice; the note is recorded as failed and `resume` retries it
 - **Notion Free plan block limit** (since September 2026): multi-member Free workspaces have a lifetime cap of 1,000 blocks that is also enforced by the API ([reference](https://developers.notion.com/reference/workspace-block-limits)). `scan` / `plan` warn up front using the estimated block count; if the limit is hit, o2n stops immediately and `resume` continues later. PATs, paid plans and single-member Free workspaces are not affected
 
 ---
@@ -313,6 +319,10 @@ npm install
 npm run build
 npm test
 ```
+
+- After an intended change to the conversion, run `npx vitest run packages/core/src/__tests__/golden.test.ts -u` to update `fixtures/golden/`, review the diff, then commit
+- When you add a CLI command or option, update the command table in this README too (a test checks it against the CLI definition)
+- CI runs the tests on Windows and macOS as well as Linux
 
 ```
 packages/

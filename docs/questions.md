@@ -327,7 +327,7 @@ Claude のプラグインディレクトリに 0.7.3 を申請したところ、
 
 Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version 2026-12-01 で既定を v2 にした。v1 はすべてのバージョンで廃止される予定で、日付は 3 か月以上前に告知される（[移行ガイド](https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown)）。o2n は（#342 の時点では Notion-Version 2026-03-11 のまま、その後 2026-12-01 に上げても）ページの作成（`POST /pages` の markdown）・本文の更新（`PATCH .../markdown`）・取得（`GET .../markdown`）に `markdown_version: "v2"` を付ける。
 
-v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）でテスト用ページに書いて確かめた。REST API で `markdown_version: "v2"` を付けた実移行の確認はまだ（下の「未確認」）。
+v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）でテスト用ページに書いて確かめた。REST API で `markdown_version: "v2"` を付けた実移行も 2026-12-13 に確かめた（この節の最後の項目と §28）。
 
 - 単一の改行は同じブロックの中の改行（`<br />`）になる。v1 は 1 行が 1 ブロックだった。段落・引用・リスト項目の続きの行が 1 つのブロックにまとまるのは Obsidian の表示と同じなので、そのままにした。
 - 画像を文と同じ段落に置くと 400（`Markdown errors blocked parsing`）になり、ページの作成ごと失敗する。リスト項目の中、1 行の `<callout>` の中、画像の行の直前・直後に空行の無い文も同じ。引用の中の画像だけの行と、複数行の `<callout>` の中で空行に挟んだ画像は通る。o2n は段落の画像を前後に空行を入れて独立させ、リスト・引用・表・見出し・1 行の callout の中の画像とリンク付きの画像はリンクにする（降格として報告）。callout の本文に画像だけの行があれば複数行形式にする。

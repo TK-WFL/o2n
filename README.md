@@ -10,7 +10,7 @@
 [![npm](https://img.shields.io/npm/v/@tk_wfl/o2n-mcp-server?label=o2n-mcp-server&color=cb3837&logo=npm)](https://www.npmjs.com/package/@tk_wfl/o2n-mcp-server)
 [![CI](https://github.com/TK-WFL/o2n/actions/workflows/ci.yml/badge.svg)](https://github.com/TK-WFL/o2n/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node](https://img.shields.io/badge/node-%5E22.22.2%20%7C%7C%20%3E%3D24.15-339933?logo=node.js&logoColor=white)
+![Node](https://img.shields.io/badge/node-%5E22.22.2%20%7C%7C%20%5E24.15%20%7C%7C%20%3E%3D26-339933?logo=node.js&logoColor=white)
 
 [English](README.en.md) | 日本語
 
@@ -38,7 +38,7 @@ Notion の標準インポートは Obsidian 特有の書き方を解釈しない
 
 ## 🚀 3 分で始める
 
-**必要なもの**: Node.js 22.22.2 以上（24 系は 24.15 以上）・Notion のトークン・Obsidian の vault（o2n-mcp プラグインと MCP サーバーから使う場合は `.obsidian` フォルダのある vault に限ります）
+**必要なもの**: Node.js（22 系は 22.22.2 以上、24 系は 24.15 以上、または 26 以降。23 系・25 系は対象外）・Notion のトークン・Obsidian の vault（o2n-mcp プラグインと MCP サーバーから使う場合は `.obsidian` フォルダのある vault に限ります）
 
 以下の手順は `npx` で実行します。`npm i -g @tk_wfl/o2n-cli` でインストールすると、`npx @tk_wfl/o2n-cli` の代わりに `o2n` と打つだけで使えます（このページの `o2n …` はこの意味です）。
 
@@ -86,7 +86,7 @@ npx @tk_wfl/o2n-cli verify  <vaultのパス> --deep      # Notion の実ペー�
 | `plan <vault>` | 移行計画（`.o2n/plan.json`）を対話で作成 | `--parent <id>` `--yes` `--embed-mode inline` `--link-style link` `--no-inline-fields` `--out <path>` |
 | `migrate <vault>` | 計画に従って移行 | `--dry-run` `--plan <path>` `--parent <id>` `--quiet` `--verbose` |
 | `resume <vault>` | 中断・失敗した移行を続きから再開（冪等） | `--quiet` `--verbose` |
-| `verify <vault>` | state と vault の突き合わせ。`--deep` で Notion の実ページとも照合 | `--deep` `--json` |
+| `verify <vault>` | state と vault の突き合わせ。`--deep` で Notion の実ページとも照合（ページの有無・ゴミ箱、添付や見出しの欠け、置き換え残しのリンク・添付） | `--deep` `--json` |
 | `report <vault>` | 最新のレポート（`.o2n/report.md`）を表示 | |
 | `login --token` | Notion のトークンを保存（入力は表示されない） | |
 | `logout` | 保存したトークンを削除し、Notion との連携を解除 | |
@@ -253,21 +253,26 @@ Claude Desktop / Claude Code の MCP 設定に `npx -y @tk_wfl/o2n-mcp-server` �
 | `![[画像.png\|300]]` `![図](img/a.png)` `[資料](a.pdf)` `[[表.xlsx]]` | アップロードして元の位置に画像 / PDF / 音声 / 動画 / ファイルブロック。docx・xlsx・pptx・zip・csv など任意の形式に対応（Notion が受け付けない形式はレポートに記録） |
 | `![説明](https://…)`（外部 URL の画像） | 画像ブロック（ダウンロードはしない）。リスト・引用・表・見出しの中の画像とリンク付きの画像は、Notion で画像ブロックにできないためリンクにしてレポートに記録 |
 | `[テキスト](note.md#見出し)` | wikilink と同じ解決（`.MD` も可） |
-| frontmatter | page_tree: 冒頭のメタ callout / database: プロパティ（title・rich_text・number・checkbox・date・multi_select・url） |
+| frontmatter | page_tree: 冒頭のメタ callout / database: プロパティ（title・rich_text・number・checkbox・date・multi_select・url）。日付は `2026-08-20` も `2026-08-20 21:41`（Obsidian 1.16 の形式）も date に。実在しない日付は送らず冒頭の callout に残す |
 | `icon` `cover` `banner` | ページのアイコン（絵文字・URL・vault 内画像）・カバー（URL・vault 内画像） |
 | `tags`（配列 / `a, b`） | multi_select |
 | Dataview の `key:: value` `[key:: value]` | database モードではプロパティにする（frontmatter が優先。`plan --no-inline-fields` で無効） |
-| `> [!type]` callout | 全 13 種別＋別名を色・アイコンに対応。`[!type]-` はトグル。コードブロックやネストも保持。独自の種別は既定の見た目で、`[!type\|no-icon]` の `\|` 以降は読み捨て |
+| `> [!type]` callout | 全 13 種別＋別名を色・アイコンに対応。`[!type]-` はトグル。コードブロックやネストも保持。独自の種別（`my-type` のようなハイフン入りも）は既定の見た目で、`[!type\|no-icon]` の `\|` 以降は読み捨て |
 | `==text==` `==🔴text==` | ハイライト（色付きは色を反映） |
 | `- [ ]` `- [x]` | To-do。`[/]` `[-]` 等は未完了に正規化し元記号を本文に残す |
 | `#` 〜 `####` | 見出し（h5/h6 は h4 に降格しレポートに記録） |
-| 数式 `$…$` `$$…$$`、mermaid | そのまま保持（1 行に書いた `$$…$$` も数式ブロックに） |
+| 数式 `$…$` `$$…$$`、mermaid | `$…$` はインライン数式、`$$…$$` は数式ブロック（1 行に書いたものも）。mermaid はコードブロックのまま |
 | `%% コメント %%` `<!-- コメント -->` | 削除（コードブロックをまたぐものも） |
 | `[^1]` 脚注、`^[インライン脚注]` | 文中に展開（定義の無い参照・どこからも参照されない定義は文字のまま） |
 | 行末のブロック ID `^abc123` | 取り除く（Obsidian でも非表示のため） |
 | インラインコード・コードブロック | 中身は変換しない |
 | Excalidraw ノート | 同名の書き出し画像（`.png` / `.svg`）があれば画像として移行、無ければスキップ |
 | `.canvas` `.base`、Dataview の実行結果 | 非対応（レポートに記録） |
+
+Notion 側の仕様で、次の 2 点は Obsidian と見え方が変わります（中身は失われません）。
+
+- 本文の `memo.md` のようにドメインに見える文字は、Notion が自動で `http://memo.md` へのリンクにします
+- 言語を書いていないコードブロックや `dataview` など Notion が知らない言語のコードブロックは、Notion では別の言語（JavaScript など）として表示されます
 
 </details>
 
@@ -279,6 +284,7 @@ Claude Desktop / Claude Code の MCP 設定に `npx -y @tk_wfl/o2n-mcp-server` �
 
 - **目安**: 1,000 ノート＋500 添付 ≒ API 呼び出し 4,000〜5,000 回 ≒ 約 30〜40 分（既定 2 req/秒）
 - Business プラン以上なら `O2N_REQUESTS_PER_SECOND=8`（1〜10）で短縮できます。ノートは同じ数だけ並行に処理されます（ページの並び順は保たれます）。429 は `Retry-After` に従って自動で待ちます
+- 書き込みが 5xx で失敗したときは、ページや本文が二重にできないよう自動では送り直さず、そのノートを失敗として記録します。`resume` で再実行できます
 - **Notion Free プランのブロック上限**（2026 年 9 月〜）: 複数メンバーの Free ワークスペースは生涯 1,000 ブロックが API にも適用されます（[公式リファレンス](https://developers.notion.com/reference/workspace-block-limits)）。`scan` / `plan` が推定ブロック数で事前警告し、上限に達した場合は即座に中断して `resume` で再開できます。PAT・有料プラン・メンバー 1 人の Free は対象外です
 
 ---
@@ -314,6 +320,10 @@ npm install
 npm run build
 npm test
 ```
+
+- 変換結果を意図して変えたときは `npx vitest run packages/core/src/__tests__/golden.test.ts -u` で `fixtures/golden/` を更新し、差分を確かめてからコミットします
+- CLI のコマンドやオプションを足したら、この README のコマンド一覧も直します（テストで CLI の定義と照合しています）
+- CI は Linux に加えて Windows と macOS でもテストを回します
 
 ```
 packages/
