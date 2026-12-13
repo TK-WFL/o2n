@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { buildAliasIndex, buildNameIndex, resolveByFilename, resolveNoteLink } from './scanner.js';
 import { convertNote, ESCAPE_SENTINEL, ESCAPE_TARGET, type ConverterContext, type EmbedMode } from './converter.js';
-import { NotionApiError, NotionBlockLimitError, type NotionApi, type NotionBlock, type PageCover, type PageIcon, type UpdateContentItem } from './notion-client.js';
+import { committedResourceId, NotionApiError, NotionBlockLimitError, type NotionApi, type NotionBlock, type PageCover, type PageIcon, type UpdateContentItem } from './notion-client.js';
 import type { StateStore } from './state.js';
 import { contentHash, isNoteUpToDate, stableStringify } from './state.js';
 import { createDatabaseForFolder, buildRowProperties } from './notion-db.js';
@@ -316,7 +316,7 @@ async function createFolderContainers(
           await state.setFolder(folder.folderPath, { status: 'created', kind: 'page', notionId: id });
           continue;
         }
-        const page = await api.createPageMarkdown({
+        const page = await createPageOrRecover(api, {
           parent: { page_id: parentContainer.id },
           properties: { title: buildTitleProperty(title) },
         });
@@ -570,7 +570,7 @@ async function runPass1(
       await turns.wait(index);
       let page: { id: string; url: string };
       try {
-        page = await api.createPageMarkdown({ parent, markdown: chunks[0], properties });
+        page = await createPageOrRecover(api, { parent, markdown: chunks[0], properties });
       } finally {
         turns.release(index);
       }
@@ -606,6 +606,26 @@ async function runPass1(
     onProgress?.(done, total, note.path);
   }, turns.release);
   void vaultPath;
+}
+
+/**
+ * POST /pages でページを作る。Notion が 503 を返してもページを保存済みのことがあり、そのときは
+ * committed_resource_id に新しいページの ID が入る。作り直すと同じノートのページが二重になるため、
+ * 保存済みのページを読み直してそのまま使う
+ */
+async function createPageOrRecover(
+  api: NotionApi,
+  params: Parameters<NotionApi['createPageMarkdown']>[0],
+): Promise<{ id: string; url: string }> {
+  try {
+    return await api.createPageMarkdown(params);
+  } catch (err) {
+    const committedId = committedResourceId(err);
+    if (!committedId) throw err;
+    const saved = await api.getPage(committedId);
+    const id = saved.id ?? committedId;
+    return { id, url: saved.url ?? `https://app.notion.com/p/${id.replace(/-/g, '')}` };
+  }
 }
 
 function isPageReady(status: NoteStatus): boolean {

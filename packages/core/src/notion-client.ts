@@ -92,6 +92,22 @@ function isBlockLimitBody(body: unknown): boolean {
   return b?.code === 'restricted_resource' && typeof b.additional_data?.block_limit === 'string';
 }
 
+/** 429 + rate_limit_reason: public_api_request_blocked。接続の API アクセスが止められていて、待っても解消しない */
+export const REQUEST_BLOCKED_MESSAGE =
+  'Notion がこの接続の API アクセスを制限しているため中断しました（429 public_api_request_blocked）。' +
+  '再試行しても解消しないため、Notion のサポートに問い合わせてください。';
+
+/**
+ * 書き込みが 503 を返しても、Notion がページやデータベースを作成済みのことがある（応答を作る途中の時間切れ）。
+ * そのとき本文の `additional_data.committed_resource_id` に作成済みの ID が入る（Notion の Request limits
+ * "Retry a write that returns 503"）。ID として使える値のときだけ返す
+ */
+export function committedResourceId(err: unknown): string | undefined {
+  if (!(err instanceof NotionApiError) || err.status !== 503) return undefined;
+  const id = (err.raw as { additional_data?: { committed_resource_id?: unknown } } | undefined)?.additional_data?.committed_resource_id;
+  return typeof id === 'string' && /^[A-Za-z0-9-]+$/.test(id) ? id : undefined;
+}
+
 const BEFORE_SEND_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
 
 function causeCode(err: unknown): string | undefined {
@@ -167,7 +183,7 @@ export interface RawRequestInit {
  * §4・§10準拠のNotion APIクライアント。
  * - 並列2・実効2.5req/s以下に制御
  * - 429: Retry-After優先、なければ指数バックオフ(初期1s・最大60s・ジッター)、最大5回
- * - 5xx: 同様にリトライ
+ * - 5xx: GET/DELETE は同様にリトライ。書き込み（POST/PATCH）は保存済みのことがあるので再送しない（529 は再試行）
  * - dry-run時は一切fetchを呼ばず、callCountのみ加算する（テストで検証可能）
  */
 export class NotionClient {
@@ -265,13 +281,30 @@ export class NotionClient {
       return this.executeWithRetry<T>(req, attempt + 1);
     }
 
-    // 409 conflict_error は Notion が「再試行してよい」と案内している一時的な競合
+    // 409 conflict_error は Notion が「再試行してよい」と案内している一時的な競合。
+    // 429 と 529（service_overload）はどのメソッドでも Retry-After を待って再試行する。
+    // 500/502/503/504 は GET/DELETE だけ再試行する（Notion の Request limits）。書き込みは Notion 側で
+    // 保存済みのまま 5xx が返ることがあり（503 の retry_guidance、504 gateway_timeout）、再送すると
+    // ページや本文が二重にできる。通信エラーの扱い（#138）と同じく、書き込みは再送せず resume に任せる
     if (res.status === 429 || res.status === 409 || res.status >= 500) {
+      const idempotent = req.method === 'GET' || req.method === 'DELETE';
+      const body = await safeJson(res);
+      const b = body as { code?: string; message?: string; additional_data?: { rate_limit_reason?: string } } | undefined;
+      const rateLimitReason = b?.additional_data?.rate_limit_reason;
+      if (res.status === 429 && rateLimitReason === 'public_api_request_blocked') {
+        throw new NotionApiError(res.status, b?.code, REQUEST_BLOCKED_MESSAGE, body);
+      }
+      if (res.status >= 500 && res.status !== 529 && !idempotent) {
+        throw new NotionApiError(
+          res.status,
+          b?.code,
+          `Notion API error ${res.status}: ${b?.message ?? res.statusText}（書き込みは Notion 側で保存済みの可能性があるため、重複を避けて再送していません。resume で再実行してください）`,
+          body,
+        );
+      }
       if (attempt >= this.retry.maxRetries) {
-        const body = await safeJson(res);
-        const b = body as { code?: string; additional_data?: { rate_limit_reason?: string } } | undefined;
         // 429 本文の rate_limit_reason（接続ごと / ワークスペース共有 のどちらの上限か）を残す
-        const reason = b?.additional_data?.rate_limit_reason ? ` (rate_limit_reason: ${b.additional_data.rate_limit_reason})` : '';
+        const reason = rateLimitReason ? ` (rate_limit_reason: ${rateLimitReason})` : '';
         throw new NotionApiError(res.status, b?.code, `retry exhausted: ${res.status}${reason}`, body);
       }
       const retryAfterHeader = res.headers.get('Retry-After');
@@ -397,8 +430,12 @@ export class NotionApi {
     });
   }
 
-  async createDatabase(params: Record<string, unknown>): Promise<{ id: string }> {
+  async createDatabase(params: Record<string, unknown>): Promise<{ id: string; data_sources?: Array<{ id: string }> }> {
     return this.client.request({ method: 'POST', path: '/databases', body: params });
+  }
+
+  async getDatabase(databaseId: string): Promise<{ id: string; data_sources?: Array<{ id: string }> }> {
+    return this.client.request({ method: 'GET', path: `/databases/${this.id(databaseId)}` });
   }
 
   async createFileUpload(params: {
