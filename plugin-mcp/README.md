@@ -27,7 +27,7 @@ The [o2n repository](https://github.com/TK-WFL/o2n) is also a plugin marketplace
 - **Claude Code**: run `/plugin marketplace add TK-WFL/o2n`, then `/plugin install o2n-mcp@o2n`.
 - **Cowork**: add `TK-WFL/o2n` as a marketplace where you add plugins, then install o2n-mcp from it. Then follow "Using it in Cowork" below.
 
-Earlier versions of `o2n@o2n` started this MCP server. If you used it that way, run `/plugin uninstall o2n@o2n` and install `o2n-mcp@o2n` instead.
+Earlier versions of `o2n@o2n` started this MCP server. If you used it that way, run `/plugin uninstall o2n@o2n` and install `o2n-mcp@o2n` instead; `o2n@o2n` 0.8.2 and later no longer has the MCP tools. The values you entered in the old plugin's settings dialog do not carry over, so enter them again when you enable o2n-mcp. Settings you saved with the o2n command-line tool keep working.
 
 ## Settings
 
@@ -94,4 +94,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-**日本語**：Obsidian の vault を、Claude との会話から Notion へ移行するプラグインの、MCP サーバー付きの完全版です。フォルダ構成、ウィキリンク、frontmatter、Dataview のフィールド、添付ファイルを保ったまま移します。dry run で確認してから本実行でき、途中で止まっても続きから再開できます。Claude Code と Cowork で使えます（Cowork では先にターミナルで設定を保存します）。以前 `o2n@o2n` で MCP サーバーを使っていた場合は、`/plugin uninstall o2n@o2n` のあと `/plugin install o2n-mcp@o2n` で入れ直してください。MCP サーバーを使わない軽量版は [o2n](https://github.com/TK-WFL/o2n/tree/main/plugin) です。設定と使い方の詳細は [リポジトリの README](https://github.com/TK-WFL/o2n#readme) を見てください。
+**日本語**：Obsidian の vault を、Claude との会話から Notion へ移行するプラグインの、MCP サーバー付きの完全版です。フォルダ構成、ウィキリンク、frontmatter、Dataview のフィールド、添付ファイルを保ったまま移します。dry run で確認してから本実行でき、途中で止まっても続きから再開できます。Claude Code と Cowork で使えます（Cowork では先にターミナルで設定を保存します）。以前 `o2n@o2n` で MCP サーバーを使っていた場合は、`/plugin uninstall o2n@o2n` のあと `/plugin install o2n-mcp@o2n` で入れ直してください（`o2n@o2n` は 0.8.2 から MCP のツールを持ちません）。古いプラグインの設定画面で入力した値は引き継がれないので、o2n-mcp を有効化したときにもう一度入力します。コマンドラインで保存した設定はそのまま使えます。MCP サーバーを使わない軽量版は [o2n](https://github.com/TK-WFL/o2n/tree/main/plugin) です。設定と使い方の詳細は [リポジトリの README](https://github.com/TK-WFL/o2n#readme) を見てください。

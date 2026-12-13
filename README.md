@@ -38,7 +38,7 @@ Notion の標準インポートは Obsidian 特有の書き方を解釈しない
 
 ## 🚀 3 分で始める
 
-**必要なもの**: Node.js 22.22.2 以上（24 系は 24.15 以上）・Notion のトークン・Obsidian の vault（プラグイン・MCP サーバーから使う場合は `.obsidian` フォルダのある vault に限ります）
+**必要なもの**: Node.js 22.22.2 以上（24 系は 24.15 以上）・Notion のトークン・Obsidian の vault（o2n-mcp プラグインと MCP サーバーから使う場合は `.obsidian` フォルダのある vault に限ります）
 
 以下の手順は `npx` で実行します。`npm i -g @tk_wfl/o2n-cli` でインストールすると、`npx @tk_wfl/o2n-cli` の代わりに `o2n` と打つだけで使えます（このページの `o2n …` はこの意味です）。
 
@@ -167,7 +167,9 @@ Claude のプラグインは 2 種類あります。このリポジトリはプ�
 /plugin install o2n-mcp@o2n    # MCP 付きの完全版
 ```
 
-以前の `o2n@o2n` は MCP サーバーを起動していました。MCP のツールを使い続けるには、`/plugin uninstall o2n@o2n` のあと `/plugin install o2n-mcp@o2n` を実行してください。
+**以前から `o2n@o2n` を使っている方へ**：以前の `o2n@o2n` は MCP サーバーを起動していましたが、今の o2n は起動しません。0.8.2 以降に更新すると、MCP のツールはなくなります。MCP のツールを使い続けるには、`/plugin uninstall o2n@o2n` のあと `/plugin install o2n-mcp@o2n` を実行してください。
+
+o2n-mcp は別のプラグインなので、o2n の設定画面で入力した値（vault のパス、トークン、書き込み許可、確認フレーズ）は引き継がれません。o2n-mcp を有効化したときの設定画面で、もう一度入力してください。ターミナルで `o2n login --token`・`o2n mcp allow`・`o2n mcp write on` を実行して保存した設定は、そのまま使えます（Cowork で使っていた場合はこちらです）。
 
 手元で変更を試すときは、clone したフォルダを直接読み込めます。
 
