@@ -1,0 +1,1376 @@
+──── 1. POST /databases
+{
+  "parent": {"type":"page_id","page_id":"root-page"},
+  "title": [{"type":"text","text":{"content":"DatabaseFolder"}}],
+  "initial_data_source": {"properties":{"title":{"title":{}},"status":{"rich_text":{}},"priority":{"number":{}},"due":{"date":{}}}}
+}
+
+──── 2. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Folder1"}}]}}}
+
+──── 3. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Folder2"}}]}}}
+
+──── 4. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Phase2"}}]}}}
+
+──── 5. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Phase3"}}]}}}
+
+──── 6. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Phase4"}}]}}}
+
+──── 7. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Phase5"}}]}}}
+
+──── 8. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"Phase6"}}]}}}
+
+──── 9. POST /pages
+{"parent":{"page_id":"root-page"},"properties":{"title":{"title":[{"text":{"content":"日本語フォルダ"}}]}}}
+
+──── 10. POST /pages
+{"parent":{"page_id":"page-6"},"properties":{"title":{"title":[{"text":{"content":"Deep"}}]}}}
+
+──── 11. POST /databases
+{
+  "parent": {"type":"page_id","page_id":"page-8"},
+  "title": [{"type":"text","text":{"content":"Dataview"}}],
+  "initial_data_source": {
+    "properties": {
+      "priority": {"number":{}},
+      "owner": {"rich_text":{}},
+      "due": {"date":{}},
+      "status": {"rich_text":{}},
+      "Name": {"title":{}}
+    }
+  }
+}
+
+──── 12. POST /pages
+{"parent":{"page_id":"page-10"},"properties":{"title":{"title":[{"text":{"content":"Inner"}}]}}}
+
+──── 13. POST /pages
+{
+  "parent": {"page_id":"root-page"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Callouts"}}]}}
+}
+«text 1»
+| # Callout全type網羅
+|
+| <callout icon="💡" color="blue_bg">**メモ**<br>これはnoteタイプです。</callout>
+|
+| <callout icon="⚠️" color="orange_bg">**警告**<br>これはwarningタイプです。</callout>
+|
+| <callout icon="🔥" color="green_bg">**ヒント**<br>これはtipタイプです。</callout>
+|
+| <callout icon="ℹ️" color="gray_bg">**情報**<br>これはinfoタイプです。</callout>
+|
+| <callout icon="⚡" color="red_bg">**危険**<br>これはdangerタイプです。</callout>
+|
+| <callout icon="ℹ️" color="gray_bg">**未知タイプ**<br>これは未定義のcallout種別です。デフォルト表示になるはずです。</callout>
+|
+| <callout icon="💡" color="blue_bg">**Note**<br>タイトルなしのnote callout。</callout>
+|
+
+──── 14. POST /pages
+{
+  "parent": {"page_id":"root-page"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Frontmatter All Types"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: Frontmatter All Types<br>count: 42<br>active: true<br>inactive: false<br>created: 2026-01-01<br>updated: 2026-07-18T10:00:00Z<br>tags: alpha, beta, gamma<br>url: https://example.com/page<br>nested: {"key":"value","list":[1,2]}<br>longtext: ああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああああ</callout>
+|
+|
+| # Frontmatter全型テスト
+|
+| frontmatterに全型（文字列・数値・真偽値・日付・配列・URL・ネストobject・2000文字超値）を含む。
+|
+
+──── 15. POST /pages
+{
+  "parent": {"page_id":"root-page"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Note A"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: Note A<br>tags: test, sample<br>created: 2026-01-01<br>url: https://example.com<br>rating: 5<br>published: true</callout>
+|
+|
+| # Note A
+|
+| これはWikiLinkのテストです。
+|
+| - 通常リンク: ⟦o2n-link-0⟧
+| - エイリアス付き: ⟦o2n-link-1⟧
+| - 見出しリンク: ⟦o2n-link-2⟧
+| - ブロック参照: ⟦o2n-link-3⟧
+| - ノート埋め込み: ⟦o2n-link-4⟧
+| - 画像埋め込み: ⟦o2n-file-0⟧
+| - PDF埋め込み: ⟦o2n-file-1⟧
+| - md形式内部リンク: ⟦o2n-link-5⟧
+| - 相対パス画像: ⟦o2n-file-2⟧
+| - 外部URL画像: ![external](https://example.com/image.png)
+|
+| <span color="yellow_bg">ハイライトされたテキスト</span>
+|
+| インラインタグ: #important
+|
+| 脚注のテスト (これは脚注の本文です。)です。
+|
+| 数式: $E = mc^2$
+|
+| ```mermaid
+| graph TD
+|   A --> B
+| ```
+|
+| ```dataview
+| LIST FROM #test
+| ```
+|
+| | 列1 | 列2 |
+| | --- | --- |
+| | a | b |
+|
+| - [ ] 未完了タスク
+| - [x] 完了タスク
+|
+
+──── 16. POST /pages
+{
+  "parent": {"page_id":"root-page"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"README"}}]}}
+}
+«text 1»
+| # test-vault
+|
+| §12（仕様書テスト計画）で挙げられた全構文を網羅するテスト用vault。
+|
+| 含まれるもの:
+| - wikilink・エイリアス・見出しリンク・ブロック参照・ノート埋め込み（`Note A.md`, `Folder1/Note B.md`）
+| - 画像・PDF埋め込み（`Attachments/image.png`, `Attachments/document.pdf`）
+| - callout全type（`Callouts.md`）
+| - dataview・mermaidコードブロック（`Note A.md`）
+| - canvas（`Canvas/diagram.canvas`、スキップ対象）
+| - 同名ノート2組（`Folder1/Same Name.md`, `Folder2/Same Name.md`）
+| - 日本語ファイル名（`日本語フォルダ/日本語ノート.md`）
+| - 絵文字入りファイル名（`絵文字🎉ノート.md`）
+| - frontmatter全型・2000文字超の値（`FrontmatterAllTypes.md`）
+| - DB化提案条件を満たすフォルダ（`DatabaseFolder/`: 3ノート共通で status/priority/due の3キー保持）
+| - `.obsidian/` `.trash/` （スキャン除外確認用）
+| - `Phase2/`（2026-09 の仕様追随・機能追加の検証用）:
+|   - callout 全種別・別名と折りたたみ `[!note]-`（`Callouts2.md`）
+|   - Obsidian 1.14 の色付きハイライト（`Highlights.md`）
+|   - frontmatter `aliases` によるリンク解決（`Aliased.md` ← `AliasLinker.md`）
+|   - h5/h6 の降格（`Headings.md`）、タスク拡張状態（`Tasks.md`）、インラインコード保護（`InlineCode.md`）
+|   - ノート埋め込みのインライン展開（`EmbedHost.md` → `EmbedTarget.md`、`plan --embed-mode inline` で確認）
+|   - 100 ブロック超＋ネストしたリスト内の添付（`LongNote.md`）
+|   - Excalidraw（書き出し画像あり `Drawing.excalidraw.md`、なし `Lonely.excalidraw.md`）、Bases（`Tasks.base`）
+|
+| **20MiB超ファイル（マルチパート）について**: リポジトリを肥大化させないため、20MiB超のダミーファイルは
+| コミットしない。マルチパート経路のテストは `packages/core/src/__tests__/migrator.test.ts` が
+| `multipartPartSizeBytes` オプションでパートサイズを1 KiBに縮小し、一時ディレクトリに生成した数KiBの
+| ファイルで「分割送信 → `/complete`」の流れを検証している（`fixtures/test-vault` を汚さない）。
+| - `Phase3/`（v0.3.1 の不具合修正の検証用）:
+|   - 画像埋め込みの幅指定 `![[img|alt|300]]`、表内の `[[T\|alias]]`、md リンクの `.md#見出し` / `.MD` / 添付リンク（`Embeds2.md`）
+|   - callout 内コードブロック・ネストした callout・コードをまたぐ `%%` コメント（`CalloutCode.md`）
+|   - 大文字小文字違いの wikilink（`CaseLink.md`）
+|   - 非 YAML frontmatter は skipped になり vault 全体は止まらない（`BadFrontmatter.md`）
+| - `Phase4/`（v0.4.1 の検証用）: 直下にノートの無い中間フォルダ（`Deep/`）、数値の `title`、HTML コメント、山括弧パス・タイトル付き画像、インライン脚注、同じノート内リンク、ブロック ID、リスト内 callout（`Edge.md`）
+| - `Phase5/`（v0.5.0 の検証用）: ページメンション・表示名付きリンク・他ノート／同じノート内の見出しリンク、Markdown 形式でだけ参照される画像と CSV 添付（`Links.md`）
+| - `Phase6/Dataview/`（v0.6.0 の検証用）: frontmatter は `status` だけで、`priority::` `owner::` `[due:: …]` の Dataview インラインフィールドを持つ 3 ノート（DB 化が提案され、プロパティになる）
+|
+
+──── 17. POST /pages
+{
+  "parent": {"page_id":"root-page"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"絵文字入りノート"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: 絵文字入りノート</callout>
+|
+|
+| # 絵文字🎉入りファイル名のテスト
+|
+
+──── 18. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-1"},
+  "markdown": "«text 1»",
+  "properties": {
+    "title": {"title":[{"text":{"content":"Row1"}}]},
+    "status": {"rich_text":[{"text":{"content":"todo"}}]},
+    "priority": {"number":1},
+    "due": {"date":{"start":"2026-08-01"}}
+  }
+}
+«text 1»
+|
+| DB化提案テスト用ノート1。
+|
+
+──── 19. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-1"},
+  "markdown": "«text 1»",
+  "properties": {
+    "title": {"title":[{"text":{"content":"Row2"}}]},
+    "status": {"rich_text":[{"text":{"content":"doing"}}]},
+    "priority": {"number":2},
+    "due": {"date":{"start":"2026-08-02"}}
+  }
+}
+«text 1»
+|
+| DB化提案テスト用ノート2。
+|
+
+──── 20. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-1"},
+  "markdown": "«text 1»",
+  "properties": {
+    "title": {"title":[{"text":{"content":"Row3"}}]},
+    "status": {"rich_text":[{"text":{"content":"done"}}]},
+    "priority": {"number":3},
+    "due": {"date":{"start":"2026-08-03"}}
+  }
+}
+«text 1»
+|
+| DB化提案テスト用ノート3。
+|
+
+──── 21. POST /pages
+{
+  "parent": {"page_id":"page-2"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Note B"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: Note B<br>tags: test</callout>
+|
+|
+| # Note B
+|
+| 見出し1
+| ## 見出し1
+|
+| 本文段落。^blockid1
+|
+| ⟦o2n-link-0⟧へのリンク。
+|
+| 同名ノートへのリンク: ⟦o2n-link-1⟧
+|
+
+──── 22. POST /pages
+{
+  "parent": {"page_id":"page-2"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder1)"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: Same Name (Folder1)</callout>
+|
+|
+| Folder1側の同名ノートです。
+|
+
+──── 23. POST /pages
+{
+  "parent": {"page_id":"page-3"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Same Name (Folder2)"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: Same Name (Folder2)</callout>
+|
+|
+| Folder2側の同名ノートです。
+|
+
+──── 24. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Aliased"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">aliases: 別名ノート, alias-note</callout>
+|
+| # Aliased
+|
+| このノートは `別名ノート` / `alias-note` という alias を持つ。
+|
+
+──── 25. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"AliasLinker"}}]}}
+}
+«text 1»
+| # alias リンク
+|
+| - ファイル名で: ⟦o2n-link-0⟧
+| - alias で: ⟦o2n-link-1⟧
+| - 英字 alias で: ⟦o2n-link-2⟧
+| - 存在しない: ⟦o2n-link-3⟧
+|
+
+──── 26. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Callouts2"}}]}}
+}
+«text 1»
+| # callout 全種別と折りたたみ
+|
+| <callout icon="📋" color="blue_bg">**要約**<br>abstract</callout>
+|
+| <callout icon="📋" color="blue_bg">**summary は abstract の別名**</callout>
+|
+| <callout icon="☑️" color="blue_bg">**やること**<br>todo</callout>
+|
+| <callout icon="🔥" color="green_bg">**hint は tip の別名**<br>本文</callout>
+|
+| <callout icon="✅" color="green_bg">**成功**<br>success</callout>
+|
+| <callout icon="❓" color="yellow_bg">**質問**<br>question</callout>
+|
+| <callout icon="⚠️" color="orange_bg">**caution は warning の別名**</callout>
+|
+| <callout icon="❌" color="red_bg">**失敗**<br>failure</callout>
+|
+| <callout icon="⚡" color="red_bg">**error は danger の別名**</callout>
+|
+| <callout icon="🐛" color="red_bg">**バグ**<br>bug</callout>
+|
+| <callout icon="📝" color="purple_bg">**例**<br>example</callout>
+|
+| <callout icon="💬" color="gray_bg">**引用**<br>quote</callout>
+|
+| <details>
+| <summary>**折りたたみ（既定で閉じる）**</summary>
+| <callout icon="💡" color="blue_bg">この本文はトグルの中に入る<br>2行目</callout>
+| </details>
+|
+| <callout icon="🔥" color="green_bg">**既定で開く**<br>通常の callout のまま</callout>
+|
+
+──── 27. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Drawing.excalidraw"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">tags: excalidraw</callout>
+|
+| ⟦o2n-file-0⟧
+|
+
+──── 28. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"EmbedHost"}}]}}
+}
+«text 1»
+| # 埋め込みホスト
+|
+| 前置き。
+|
+| ⟦o2n-link-0⟧
+|
+| 見出しだけ:
+|
+| ⟦o2n-link-1⟧
+|
+| ブロック参照（リンク降格）: ⟦o2n-link-2⟧
+|
+| 後書き ⟦o2n-link-3⟧
+|
+
+──── 29. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"EmbedTarget"}}]}}
+}
+«text 1»
+| # 埋め込み先
+|
+| ## S1
+|
+| - 項目 <span color="yellow_bg">強調</span>
+| - ⟦o2n-file-0⟧
+|
+| <callout icon="🔥" color="green_bg">**ヒント**<br>callout 本文</callout>
+|
+| ## S2
+|
+| ```js
+| const x = 1;
+| ```
+|
+| 段落
+|
+| ⟦o2n-link-0⟧ へ
+|
+
+──── 30. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Headings"}}]}}
+}
+«text 1»
+| # h1
+|
+| ## h2
+|
+| ### h3
+|
+| #### h4
+|
+| #### h5（Notion では h4 に降格）
+|
+| #### h6（同上）
+|
+| ```
+| ##### コードブロック内は見出しではない
+| ```
+|
+
+──── 31. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Highlights"}}]}}
+}
+«text 1»
+| # 色付きハイライト（Obsidian 1.14）
+|
+| - 既定: <span color="yellow_bg">黄色</span>
+| - <span color="red_bg">赤</span>
+| - <span color="orange_bg">オレンジ</span>
+| - <span color="yellow_bg">黄</span>
+| - <span color="green_bg">緑</span>
+| - <span color="blue_bg">青</span>
+| - <span color="purple_bg">紫</span>
+| - 先頭以外の絵文字は残る: <span color="yellow_bg">残す🔴</span>
+|
+
+──── 32. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"InlineCode"}}]}}
+}
+«text 1»
+| # インラインコード保護
+|
+| - `[[Aliased]]` はリンクにならない
+| - `==not highlight==` はハイライトにならない
+| - `%%not comment%%` は残る
+| - `` `[[x]]` `` 二重バッククォート
+| - 外側は変換される: ⟦o2n-link-0⟧ と <span color="yellow_bg">強調</span>
+|
+
+──── 33. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"LongNote"}}]}}
+}
+«text 1»
+| # 100ブロック超のノート
+|
+| 段落 1
+|
+| 段落 2
+|
+| 段落 3
+|
+| 段落 4
+|
+| 段落 5
+|
+| 段落 6
+|
+| 段落 7
+|
+| 段落 8
+|
+| 段落 9
+|
+| 段落 10
+|
+| 段落 11
+|
+| 段落 12
+|
+| 段落 13
+|
+| 段落 14
+|
+| 段落 15
+|
+| 段落 16
+|
+| 段落 17
+|
+| 段落 18
+|
+| 段落 19
+|
+| 段落 20
+|
+| 段落 21
+|
+| 段落 22
+|
+| 段落 23
+|
+| 段落 24
+|
+| 段落 25
+|
+| 段落 26
+|
+| 段落 27
+|
+| 段落 28
+|
+| 段落 29
+|
+| 段落 30
+|
+| 段落 31
+|
+| 段落 32
+|
+| 段落 33
+|
+| 段落 34
+|
+| 段落 35
+|
+| 段落 36
+|
+| 段落 37
+|
+| 段落 38
+|
+| 段落 39
+|
+| 段落 40
+|
+| 段落 41
+|
+| 段落 42
+|
+| 段落 43
+|
+| 段落 44
+|
+| 段落 45
+|
+| 段落 46
+|
+| 段落 47
+|
+| 段落 48
+|
+| 段落 49
+|
+| 段落 50
+|
+| 段落 51
+|
+| 段落 52
+|
+| 段落 53
+|
+| 段落 54
+|
+| 段落 55
+|
+| 段落 56
+|
+| 段落 57
+|
+| 段落 58
+|
+| 段落 59
+|
+| 段落 60
+|
+| 段落 61
+|
+| 段落 62
+|
+| 段落 63
+|
+| 段落 64
+|
+| 段落 65
+|
+| 段落 66
+|
+| 段落 67
+|
+| 段落 68
+|
+| 段落 69
+|
+| 段落 70
+|
+| 段落 71
+|
+| 段落 72
+|
+| 段落 73
+|
+| 段落 74
+|
+| 段落 75
+|
+| 段落 76
+|
+| 段落 77
+|
+| 段落 78
+|
+| 段落 79
+|
+| 段落 80
+|
+| 段落 81
+|
+| 段落 82
+|
+| 段落 83
+|
+| 段落 84
+|
+| 段落 85
+|
+| 段落 86
+|
+| 段落 87
+|
+| 段落 88
+|
+| 段落 89
+|
+| 段落 90
+|
+| 段落 91
+|
+| 段落 92
+|
+| 段落 93
+|
+| 段落 94
+|
+| 段落 95
+|
+| 段落 96
+|
+| 段落 97
+|
+| 段落 98
+|
+| 段落 99
+|
+| 段落 100
+|
+| 段落 101
+|
+| 段落 102
+|
+| 段落 103
+|
+| 段落 104
+|
+| 段落 105
+|
+| 段落 106
+|
+| 段落 107
+|
+| 段落 108
+|
+| 段落 109
+|
+| 段落 110
+|
+| 段落 111
+|
+| 段落 112
+|
+| 段落 113
+|
+| 段落 114
+|
+| 段落 115
+|
+| 段落 116
+|
+| 段落 117
+|
+| 段落 118
+|
+| 段落 119
+|
+| 段落 120
+|
+| - 親項目
+|   - ネストした画像: ⟦o2n-file-0⟧
+|
+| 末尾の画像:
+|
+| ⟦o2n-file-1⟧
+|
+
+──── 34. POST /pages
+{
+  "parent": {"page_id":"page-4"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Tasks"}}]}}
+}
+«text 1»
+| # タスク状態
+|
+| - [ ] 未完了
+| - [x] 完了
+| - [x] 完了（大文字）
+| - [ ] (/) 進行中
+| - [ ] (-) キャンセル
+|   - [ ] (>) 転送（ネスト）
+| 1. [ ] (?) 番号付き
+|
+| 文中の [/] は触らない。
+|
+
+──── 35. POST /pages
+{
+  "parent": {"page_id":"page-5"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"CalloutCode"}}]}}
+}
+«text 1»
+| # callout 内のコードとネスト
+|
+| <callout icon="💡" color="blue_bg">
+| **コード付き**
+| 前の行
+| ```js
+| const a = 1;
+|
+| const b = 2;
+| ```
+| 後の行
+| </callout>
+|
+| <callout icon="⚠️" color="orange_bg">
+| **外側**
+| <callout icon="🔥" color="green_bg">**内側**<br>内側本文</callout>
+| 外側の続き
+| </callout>
+|
+|
+|
+| 可視の段落
+|
+
+──── 36. POST /pages
+{
+  "parent": {"page_id":"page-5"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"CaseLink"}}]}}
+}
+«text 1»
+| # 大文字小文字違いのリンク
+|
+| ⟦o2n-link-0⟧ と ⟦o2n-link-1⟧ は Aliased.md に解決される。
+|
+
+──── 37. POST /pages
+{
+  "parent": {"page_id":"page-5"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Embeds2"}}]}}
+}
+«text 1»
+| # 画像埋め込みの幅指定と表内リンク
+|
+| ⟦o2n-file-0⟧
+|
+| ⟦o2n-file-1⟧
+|
+| | 列 | リンク |
+| |---|---|
+| | a | ⟦o2n-link-0⟧ |
+|
+| md リンク: ⟦o2n-link-1⟧ / ⟦o2n-link-2⟧ / 添付リンク⟦o2n-file-2⟧ / [メール](mailto:x@example.com)
+|
+
+──── 38. POST /pages
+{
+  "parent": {"page_id":"page-6"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"2026"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: 2026</callout>
+|
+| # 取りこぼしていた記法
+|
+|
+|
+| - 画像（山括弧パス）: ⟦o2n-file-0⟧
+| - タイトル付き画像: ⟦o2n-file-1⟧
+| - インライン脚注: 本文 (インラインの注記)
+| - 同じノート内: ⟦o2n-link-0⟧
+| - ブロック ID 付きの段落
+|
+| - リスト内の callout
+|   <callout icon="🔥" color="green_bg">**リストの子**<br>本文</callout>
+|
+
+──── 39. POST /pages
+{
+  "parent": {"page_id":"page-12"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Nested"}}]}}
+}
+«text 1»
+| # 中間フォルダの下のノート
+|
+| Deep フォルダには直下のノートが無いが、Phase4 → Deep → Inner の階層で作られる。
+|
+
+──── 40. POST /pages
+{
+  "parent": {"page_id":"page-7"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"Links"}}]}}
+}
+«text 1»
+| # リンクと添付（v0.5.0）
+|
+| ## メンションと見出しリンク
+|
+| - ノート名だけのリンクはメンション: ⟦o2n-link-0⟧
+| - 表示名付きは URL リンク: ⟦o2n-link-1⟧
+| - 見出しへのリンク: ⟦o2n-link-2⟧
+| - 同じノート内の見出し: ⟦o2n-link-3⟧
+|
+| ## Markdown 形式だけの添付
+|
+| ⟦o2n-file-0⟧
+|
+| CSV はこちら⟦o2n-file-1⟧ を参照
+|
+
+──── 41. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-11"},
+  "markdown": "«text 1»",
+  "properties": {
+    "priority": {"number":1},
+    "owner": {"rich_text":[{"text":{"content":"Aliased"}}]},
+    "due": {"date":{"start":"2026-10-01"}},
+    "status": {"rich_text":[{"text":{"content":"todo"}}]},
+    "Name": {"title":[{"text":{"content":"task-a"}}]}
+  }
+}
+«text 1»
+| # Task a
+|
+| priority:: 1
+| owner:: ⟦o2n-link-0⟧
+| - [ ] 子タスク [due:: 2026-10-01]
+|
+
+──── 42. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-11"},
+  "markdown": "«text 1»",
+  "properties": {
+    "priority": {"number":2},
+    "owner": {"rich_text":[{"text":{"content":"Aliased"}}]},
+    "due": {"date":{"start":"2026-10-02"}},
+    "status": {"rich_text":[{"text":{"content":"doing"}}]},
+    "Name": {"title":[{"text":{"content":"task-b"}}]}
+  }
+}
+«text 1»
+| # Task b
+|
+| priority:: 2
+| owner:: ⟦o2n-link-0⟧
+| - [ ] 子タスク [due:: 2026-10-02]
+|
+
+──── 43. POST /pages
+{
+  "parent": {"type":"data_source_id","data_source_id":"ds-11"},
+  "markdown": "«text 1»",
+  "properties": {
+    "priority": {"number":3},
+    "owner": {"rich_text":[{"text":{"content":"Aliased"}}]},
+    "due": {"date":{"start":"2026-10-03"}},
+    "status": {"rich_text":[{"text":{"content":"done"}}]},
+    "Name": {"title":[{"text":{"content":"task-c"}}]}
+  }
+}
+«text 1»
+| # Task c
+|
+| priority:: 3
+| owner:: ⟦o2n-link-0⟧
+| - [ ] 子タスク [due:: 2026-10-03]
+|
+
+──── 44. POST /pages
+{
+  "parent": {"page_id":"page-9"},
+  "markdown": "«text 1»",
+  "properties": {"title":{"title":[{"text":{"content":"日本語ノート"}}]}}
+}
+«text 1»
+| <callout icon="ℹ️" color="gray_bg">title: 日本語ノート</callout>
+|
+|
+| # 日本語ファイル名のテスト
+|
+| これは日本語ファイル名を持つノートです。
+|
+
+──── 45. GET /blocks/page-21/children
+
+──── 46. PATCH /pages/page-15/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-21\"/>",
+        "replace_all_matches": true
+      },
+      {"old_str":"⟦o2n-link-1⟧","new_str":"[表示名](https://www.notion.so/page-21)","replace_all_matches":true},
+      {
+        "old_str": "⟦o2n-link-2⟧",
+        "new_str": "[Note B > 見出し1](https://www.notion.so/page-21)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-3⟧",
+        "new_str": "[Note B](https://www.notion.so/page-21)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-4⟧",
+        "new_str": "[埋め込み: Note B](https://www.notion.so/page-21)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-5⟧",
+        "new_str": "[Note Bへ](https://www.notion.so/page-21)",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 47. PATCH /pages/page-21/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-15\"/>",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-1⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-22\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 48. PATCH /pages/page-25/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      },
+      {"old_str":"⟦o2n-link-1⟧","new_str":"[別名ノート](https://www.notion.so/page-24)","replace_all_matches":true},
+      {"old_str":"⟦o2n-link-2⟧","new_str":"[表示名つき](https://www.notion.so/page-24)","replace_all_matches":true},
+      {"old_str":"⟦o2n-link-3⟧","new_str":"[[No Such Note]]","replace_all_matches":true}
+    ]
+  }
+}
+
+──── 49. PATCH /pages/page-28/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "[埋め込み: EmbedTarget](https://www.notion.so/page-29)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-1⟧",
+        "new_str": "[埋め込み: EmbedTarget](https://www.notion.so/page-29)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-2⟧",
+        "new_str": "[埋め込み: EmbedTarget](https://www.notion.so/page-29)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-3⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 50. PATCH /pages/page-29/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 51. PATCH /pages/page-32/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 52. PATCH /pages/page-36/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-1⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 53. GET /blocks/page-30/children
+
+──── 54. PATCH /pages/page-37/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {"old_str":"⟦o2n-link-0⟧","new_str":"[表示](https://www.notion.so/page-24)","replace_all_matches":true},
+      {"old_str":"⟦o2n-link-1⟧","new_str":"[見出しへ](https://www.notion.so/page-30)","replace_all_matches":true},
+      {"old_str":"⟦o2n-link-2⟧","new_str":"[大文字](https://www.notion.so/page-24)","replace_all_matches":true}
+    ]
+  }
+}
+
+──── 55. GET /blocks/page-38/children
+
+──── 56. PATCH /pages/page-38/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "[取りこぼしていた記法](https://www.notion.so/page-38)",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 57. GET /blocks/page-40/children
+
+──── 58. PATCH /pages/page-40/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      },
+      {"old_str":"⟦o2n-link-1⟧","new_str":"[表示名](https://www.notion.so/page-24)","replace_all_matches":true},
+      {
+        "old_str": "⟦o2n-link-2⟧",
+        "new_str": "[Headings > h3](https://www.notion.so/page-30)",
+        "replace_all_matches": true
+      },
+      {
+        "old_str": "⟦o2n-link-3⟧",
+        "new_str": "[Markdown 形式だけの添付](https://www.notion.so/page-40)",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 59. PATCH /pages/page-41/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 60. PATCH /pages/page-42/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 61. PATCH /pages/page-43/markdown
+{
+  "type": "update_content",
+  "update_content": {
+    "content_updates": [
+      {
+        "old_str": "⟦o2n-link-0⟧",
+        "new_str": "<mention-page url=\"https://www.notion.so/page-24\"/>",
+        "replace_all_matches": true
+      }
+    ]
+  }
+}
+
+──── 62. GET /users/me
+
+──── 63. GET /blocks/page-15/children
+
+──── 64. POST /file_uploads
+{"filename":"image.png","content_type":"image/png","mode":"single_part"}
+
+──── 65. POST /file_uploads/file-upload-1/send
+file: {"field":"file","name":"image.png","bytes":68}
+
+──── 66. PATCH /blocks/page-15/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-15-block-0"}}
+}
+
+──── 67. PATCH /blocks/page-15-block-0
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"画像埋め込み: "}}]}}
+
+──── 68. POST /file_uploads
+{"filename":"document.pdf","content_type":"application/pdf","mode":"single_part"}
+
+──── 69. POST /file_uploads/file-upload-1/send
+file: {"field":"file","name":"document.pdf","bytes":204}
+
+──── 70. PATCH /blocks/page-15/children
+{
+  "children": [{"object":"block","type":"pdf","pdf":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-15-block-1"}}
+}
+
+──── 71. PATCH /blocks/page-15-block-1
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"PDF埋め込み: "}}]}}
+
+──── 72. PATCH /blocks/page-15/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-15-block-2"}}
+}
+
+──── 73. PATCH /blocks/page-15-block-2
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"相対パス画像: "}}]}}
+
+──── 74. GET /blocks/page-27/children
+
+──── 75. POST /file_uploads
+{"filename":"Drawing.excalidraw.png","content_type":"image/png","mode":"single_part"}
+
+──── 76. POST /file_uploads/file-upload-1/send
+file: {"field":"file","name":"Drawing.excalidraw.png","bytes":68}
+
+──── 77. PATCH /blocks/page-27/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-27-block-0"}}
+}
+
+──── 78. DELETE /blocks/page-27-block-0
+
+──── 79. GET /blocks/page-29/children
+
+──── 80. PATCH /blocks/page-29/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-29-block-0"}}
+}
+
+──── 81. DELETE /blocks/page-29-block-0
+
+──── 82. GET /blocks/page-33/children
+
+──── 83. PATCH /blocks/page-33/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-33-block-0"}}
+}
+
+──── 84. PATCH /blocks/page-33-block-0
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"ネストした画像: "}}]}}
+
+──── 85. PATCH /blocks/page-33/children
+{
+  "children": [{"object":"block","type":"pdf","pdf":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-33-block-1"}}
+}
+
+──── 86. DELETE /blocks/page-33-block-1
+
+──── 87. GET /blocks/page-37/children
+
+──── 88. PATCH /blocks/page-37/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-37-block-0"}}
+}
+
+──── 89. DELETE /blocks/page-37-block-0
+
+──── 90. PATCH /blocks/page-37/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-37-block-1"}}
+}
+
+──── 91. DELETE /blocks/page-37-block-1
+
+──── 92. PATCH /blocks/page-37/children
+{
+  "children": [{"object":"block","type":"pdf","pdf":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-37-block-2"}}
+}
+
+──── 93. PATCH /blocks/page-37-block-2
+{
+  "paragraph": {
+    "rich_text": [{"text":{"content":"md リンク: ⟦o2n-link-1⟧ / ⟦o2n-link-2⟧ / 添付リンク / [メール](mailto:x@example.com)"}}]
+  }
+}
+
+──── 94. GET /blocks/page-38/children
+
+──── 95. PATCH /blocks/page-38/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-38-block-0"}}
+}
+
+──── 96. PATCH /blocks/page-38-block-0
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"画像（山括弧パス）: "}}]}}
+
+──── 97. PATCH /blocks/page-38/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-38-block-1"}}
+}
+
+──── 98. PATCH /blocks/page-38-block-1
+{"bulleted_list_item":{"rich_text":[{"text":{"content":"タイトル付き画像: "}}]}}
+
+──── 99. GET /blocks/page-40/children
+
+──── 100. POST /file_uploads
+{"filename":"md-only.png","content_type":"image/png","mode":"single_part"}
+
+──── 101. POST /file_uploads/file-upload-1/send
+file: {"field":"file","name":"md-only.png","bytes":68}
+
+──── 102. PATCH /blocks/page-40/children
+{
+  "children": [{"object":"block","type":"image","image":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-40-block-0"}}
+}
+
+──── 103. DELETE /blocks/page-40-block-0
+
+──── 104. POST /file_uploads
+{"filename":"data.csv","content_type":"text/csv","mode":"single_part"}
+
+──── 105. POST /file_uploads/file-upload-1/send
+file: {"field":"file","name":"data.csv","bytes":8}
+
+──── 106. PATCH /blocks/page-40/children
+{
+  "children": [{"object":"block","type":"file","file":{"type":"file_upload","file_upload":{"id":"file-upload-1"}}}],
+  "position": {"type":"after_block","after_block":{"id":"page-40-block-1"}}
+}
+
+──── 107. PATCH /blocks/page-40-block-1
+{"paragraph":{"rich_text":[{"text":{"content":"CSV はこちら を参照"}}]}}

@@ -1,0 +1,3 @@
+# テスト用 vault と、その移行結果を固定したファイルは、どの OS でもコミットしたままのバイト列で取り出す。
+# Windows の既定（core.autocrlf=true）で改行が CRLF に変わると、変換結果と指紋が変わってしまう
+fixtures/** -text
