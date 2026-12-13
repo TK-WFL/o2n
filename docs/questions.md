@@ -10,7 +10,7 @@
 `pages.updateMarkdown` 等）に対応」と書かれているが、本セッションはネットワークアクセスがなく
 実際のSDKの型・メソッド名を確認できなかった。§0の指示（「SDKが未対応の場合はraw `client.request()` で
 直接実装」）に従い、SDKには依存せず`fetch`を直接使うHTTPクライアントとして実装した。
-エンドポイント・ヘッダー（`Notion-Version: 2026-03-11`）・リクエストボディは仕様書§4.1に準拠している。
+エンドポイント・ヘッダー（当初は `Notion-Version: 2026-03-11`、2026-12 から `2026-12-01`）・リクエストボディは仕様書§4.1に準拠している。
 
 当初は「実ワークスペースで検証後、SDKのmarkdown系メソッドが使えると判明すれば置き換えを検討する」として
 `package.json`に`@notionhq/client`を残していたが、その後の実ワークスペース検証で自前のfetch実装が
@@ -325,7 +325,7 @@ Claude のプラグインディレクトリに 0.7.3 を申請したところ、
 
 ## 27. markdown は Notion-flavored Markdown（v2）で読み書きする（Notion MCP で確認、2026-12-13）
 
-Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version 2026-12-01 で既定を v2 にした。v1 はすべてのバージョンで廃止される予定で、日付は 3 か月以上前に告知される（[移行ガイド](https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown)）。o2n は Notion-Version 2026-03-11 のまま、ページの作成（`POST /pages` の markdown）・本文の更新（`PATCH .../markdown`）・取得（`GET .../markdown`）に `markdown_version: "v2"` を付ける。
+Notion は enhanced markdown（v1）を 2026-10-30 に非推奨にし、Notion-Version 2026-12-01 で既定を v2 にした。v1 はすべてのバージョンで廃止される予定で、日付は 3 か月以上前に告知される（[移行ガイド](https://developers.notion.com/guides/data-apis/migrate-to-notion-flavored-markdown)）。o2n は（#342 の時点では Notion-Version 2026-03-11 のまま、その後 2026-12-01 に上げても）ページの作成（`POST /pages` の markdown）・本文の更新（`PATCH .../markdown`）・取得（`GET .../markdown`）に `markdown_version: "v2"` を付ける。
 
 v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）でテスト用ページに書いて確かめた。REST API で `markdown_version: "v2"` を付けた実移行の確認はまだ（下の「未確認」）。
 

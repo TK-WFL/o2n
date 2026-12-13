@@ -58,7 +58,7 @@ describe('NotionClient: リクエスト構築', () => {
     expect(res).toEqual({ ok: true });
     expect(calls[0]!.url).toBe('https://api.notion.com/v1/blocks/x/children?page_size=100');
     expect(calls[0]!.headers.Authorization).toBe('Bearer tok');
-    expect(calls[0]!.headers['Notion-Version']).toBe('2026-03-11');
+    expect(calls[0]!.headers['Notion-Version']).toBe('2026-12-01');
     expect(calls[0]!.headers['Content-Type']).toBe('application/json');
   });
 
