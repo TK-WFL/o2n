@@ -42,3 +42,25 @@ jobs:
       - run: npm ci --engine-strict
       - run: npm run build --workspace packages/core
       - run: npm test
+
+  # Windows と macOS でもテストが通ることを確かめる（#323）。必須チェックにはしていない
+  test-os:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      # 片方の OS で落ちても、もう片方を最後まで流す
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      # Windows のランナーは既定で改行を CRLF に変える。テスト用 vault をコミットしたままのバイト列で読む
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace packages/core
+      - run: npm test
