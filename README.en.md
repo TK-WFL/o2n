@@ -38,7 +38,7 @@ Notion's built-in import does not understand Obsidian-specific syntax, so the bi
 
 ## 🚀 Get started in 3 minutes
 
-**You need**: Node.js 22.22.2 or later (24.15 or later on Node 24), a Notion token, and an Obsidian vault (the plugin and the MCP server only accept vaults that contain a `.obsidian` folder)
+**You need**: Node.js 22.22.2 or later (24.15 or later on Node 24), a Notion token, and an Obsidian vault (the o2n-mcp plugin and the MCP server only accept vaults that contain a `.obsidian` folder)
 
 The steps below use `npx`. If you install it with `npm i -g @tk_wfl/o2n-cli`, you can type `o2n` instead of `npx @tk_wfl/o2n-cli` (that is what `o2n …` means on this page).
 
@@ -166,7 +166,9 @@ In **Claude Code**, run:
 /plugin install o2n-mcp@o2n    # full edition with the MCP server
 ```
 
-Earlier versions of `o2n@o2n` started the MCP server. To keep using its tools, run `/plugin uninstall o2n@o2n`, then `/plugin install o2n-mcp@o2n`.
+**If you already use `o2n@o2n`**: earlier versions of `o2n@o2n` started the MCP server, and the current o2n does not. Once you update it to 0.8.2 or later, its MCP tools are gone. To keep using them, run `/plugin uninstall o2n@o2n`, then `/plugin install o2n-mcp@o2n`.
+
+o2n-mcp is a separate plugin, so the values you entered in o2n's settings dialog (vault paths, token, writing, confirmation phrase) do not carry over. Enter them again in the dialog that appears when you enable o2n-mcp. Settings you saved in a terminal with `o2n login --token`, `o2n mcp allow` and `o2n mcp write on` keep working as they are (this is how Cowork is set up).
 
 To try local changes, load a cloned folder directly:
 
