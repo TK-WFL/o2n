@@ -4,80 +4,77 @@ o2n moves an Obsidian vault into a Notion workspace while you talk with Claude. 
 
 You can scan the vault and review the plan first. A dry run shows what would happen without touching Notion. Runs are resumable: if a run stops, the next one continues where it left off, and notes you moved, renamed or edited later update the same Notion pages.
 
+This plugin has no MCP server. Its skill teaches Claude to run the o2n command-line tool for you, one command at a time, and Claude Code asks you before each command. If you prefer tools to shell commands, or use Cowork, install the full edition, [o2n-mcp](#full-edition-with-an-mcp-server-o2n-mcp), instead.
+
 Full documentation lives in the [o2n repository](https://github.com/TK-WFL/o2n#readme). The Japanese guide is the main README there.
 
 ## Where it works
 
-The plugin starts a local MCP server on your computer, because it has to read your vault from disk.
-
 | Surface | Works? |
 |---|---|
-| Claude Code (terminal, IDE, desktop Code tab) | Yes. Claude Code asks for the settings below when you enable the plugin. |
-| Cowork on your computer | Yes, after a one-time setup in a terminal. Cowork does not show the settings dialog, so save the settings with the commands under "Using it in Cowork". |
-| Chat on claude.ai, desktop and mobile | No. Chat does not start local MCP servers. |
+| Claude Code (terminal, IDE, desktop Code tab) | Yes. Claude runs the commands on your computer and asks you first. |
+| Cowork | Use [o2n-mcp](https://github.com/TK-WFL/o2n/tree/main/plugin-mcp) instead. Cowork runs commands in an isolated sandbox, which can't see the Notion token saved in your home folder. |
+| Chat on claude.ai, desktop and mobile | No. |
 
-The MCP server needs Node.js 22 or later, because it is started with `npx`. The `o2n-cli` commands used for the Cowork setup below need Node.js 22.22.2 or later (24.15 or later on Node 24).
+The o2n command-line tool needs Node.js 22.22.2 or later (24.15 or later on Node 24).
 
 ## Installing
 
-The [o2n repository](https://github.com/TK-WFL/o2n) is also a plugin marketplace, so you add it by its GitHub name, `TK-WFL/o2n`.
+Install o2n from the plugin directory, or add the [o2n repository](https://github.com/TK-WFL/o2n) as a plugin marketplace by its GitHub name in Claude Code:
 
-- **Claude Code**: run `/plugin marketplace add TK-WFL/o2n`, then `/plugin install o2n@o2n`.
-- **Cowork**: add `TK-WFL/o2n` as a marketplace where you add plugins, then install o2n from it. Then follow "Using it in Cowork" below.
-
-## Settings
-
-| Setting | What it does |
-|---|---|
-| Allowed vault paths | Absolute paths of the vaults o2n may read, separated by commas. Every other folder is refused. |
-| Notion token | A Notion personal access token, which is recommended, or an internal integration token. It is stored in your system's secure credential store. Leave it empty to use a token you saved with `npx @tk_wfl/o2n-cli@0.8.1 login --token`. |
-| Allow writing to Notion | Off by default. While it is off, o2n only scans, shows the plan and runs dry runs. Changing the plan and real migrations need writing allowed and the confirmation phrase. |
-| Confirmation phrase | At least 16 characters. A real migration starts only when Claude passes this exact phrase, so say it in chat only when you want the migration to run. |
-| Notion requests per second | 1 to 10, default 2. Keep 2 or 3 on Notion Free and Plus. |
-
-Create a personal access token in Notion under Developers, then Personal access tokens, then New token. It writes with your own permissions, so you do not need to connect pages to an integration.
-
-If a setting is empty, o2n uses the value saved with the o2n command-line tool, described in the next section. A setting that has a value always wins.
-
-## Using it in Cowork
-
-Cowork does not ask for the settings above. Run these commands once in a terminal on the same computer instead.
-
-```bash
-npx @tk_wfl/o2n-cli@0.8.1 login --token
-npx @tk_wfl/o2n-cli@0.8.1 mcp allow /path/to/your/vault
-npx @tk_wfl/o2n-cli@0.8.1 mcp write on
+```text
+/plugin marketplace add TK-WFL/o2n
+/plugin install o2n@o2n
 ```
 
-- `login --token` asks for your Notion token without showing it, checks it with Notion and saves it.
-- `mcp allow` adds a vault that o2n may read. `mcp disallow` removes it.
-- `mcp write on` allows real migrations and sets the confirmation phrase. Leave the prompt empty to generate one. `mcp write off` turns writing off again.
-- `mcp status` shows what is saved, without showing the phrase.
+## Before you start: save your Notion token
 
-`mcp allow` and `mcp write on` only work when you run them yourself in a terminal. This stops Claude from granting itself access by running the command through a tool.
+Claude never asks for your token. Save it once in a terminal of your own:
+
+```bash
+npx -y @tk_wfl/o2n-cli@0.8.1 login --token
+```
+
+It asks for the token without showing it, checks it with Notion and saves it in `~/.o2n/credentials.json`, readable only by you. A personal access token is recommended: in Notion, open Developers, then Personal access tokens, then New token. It writes with your own permissions, so you do not need to connect pages to an integration. To remove the saved token, run `npx -y @tk_wfl/o2n-cli@0.8.1 logout`.
 
 ## How to use it
 
-Ask Claude something like "Scan my vault at /Users/me/Notes and plan a migration to this Notion page", and give it the page URL. Claude then works through the steps below.
+Ask Claude something like "Migrate my vault at /Users/me/Notes to this Notion page", and give it the page URL. Claude then works through these steps, and you approve each command:
 
 1. It scans the vault and shows the folders, notes and attachments it found.
-2. It proposes a plan, for example which folders become databases. To change the plan, writing must be allowed and Claude needs your confirmation phrase.
-3. It runs a dry run and reports what would be created.
-4. With writing allowed and your confirmation phrase, it runs the real migration and reports progress.
-5. It checks the result against Notion and writes a report into the vault.
+2. It writes a plan into the vault and tells you which folders o2n suggests turning into databases.
+3. It runs a dry run and reports what would be created. Nothing is written to Notion.
+4. When you say yes, it runs the real migration. If the run stops, it can resume where it left off.
+5. It checks the result against Notion and shows the report.
 
-The tools are `scan_vault`, `get_plan`, `update_plan`, `prepare_migration`, `commit_migration`, `resume_migration`, `cancel_migration`, `migration_status`, `verify_migration` and `get_report`.
+## Full edition with an MCP server (o2n-mcp)
+
+The same repository has a second plugin, [o2n-mcp](https://github.com/TK-WFL/o2n/tree/main/plugin-mcp). It runs o2n as a local MCP server, so Claude calls its tools instead of shell commands. It adds:
+
+- a list of vaults o2n may read, refusing every other folder,
+- writing to Notion off by default,
+- a confirmation phrase that Claude must pass before a real migration,
+- support for Cowork, with a one-time setup in a terminal.
+
+Install it from the o2n marketplace in Claude Code:
+
+```text
+/plugin marketplace add TK-WFL/o2n
+/plugin install o2n-mcp@o2n
+```
+
+Earlier versions of the `o2n` plugin in this marketplace started the MCP server themselves. That edition is now `o2n-mcp`, so install it to keep using the tools.
 
 ## What the plugin runs, reads, writes and sends
 
-- **Runs**: `npx -y @tk_wfl/o2n-mcp-server@0.8.1`, the exact version pinned in `.mcp.json`. npx downloads that package and its dependencies from the npm registry. The package is published from the public repository with npm provenance.
+- **Runs**: nothing by itself. The plugin has no MCP server, hooks or scripts. Its skill tells Claude to run `npx -y @tk_wfl/o2n-cli@0.8.1 <command>`, always with that exact version, through Claude Code's Bash tool, which asks you first. npx downloads that package and its dependencies from the npm registry. The package is published from the public repository with npm provenance.
 - **Reads**:
-  - Markdown notes and attachments inside the allowed vault paths.
-  - `~/.o2n/credentials.json` when the Notion token setting is empty.
-  - `~/.o2n/mcp-settings.json` when the allowed vaults, writing or confirmation phrase settings are empty.
-- **Writes, inside the vault**: a `.o2n/` folder with the plan, the migration state and the report.
-- **Writes, in your home folder**: the MCP server writes only the key that signs the migration state in `~/.o2n/`. The token and the saved settings there are written by the command-line tool, never by the MCP server.
+  - Markdown notes and attachments inside the vault you name.
+  - `~/.o2n/credentials.json`, the token you saved with `login --token`.
+- **Writes, inside the vault**: a `.o2n/` folder with the plan, the migration state and the reports.
+- **Writes, in your home folder**: `~/.o2n/credentials.json` when you run `login --token`, and the key that signs the migration state.
 - **Sends**: note content, properties and attachments go only to the Notion API at `api.notion.com`, using your token. o2n has no telemetry and no other network destinations.
+- **Shows Claude**: the output of each command, such as counts, folder names, note paths, the plan, progress, the report and error messages. The commands don't print the full text of your notes.
 - **Changes in Notion**: it creates pages, databases and file uploads under the parent page you choose. When a note changed since the last run, it replaces that page's content with the new version. It never deletes or trashes Notion pages.
 
 ## Privacy
@@ -90,4 +87,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-**日本語**：Obsidian の vault を、Claude との会話から Notion へ移行するプラグインです。フォルダ構成、ウィキリンク、frontmatter、Dataview のフィールド、添付ファイルを保ったまま移します。dry run で確認してから本実行でき、途中で止まっても続きから再開できます。Claude Code と Cowork で使えます（Cowork では先にターミナルで設定を保存します）。設定と使い方の詳細は [リポジトリの README](https://github.com/TK-WFL/o2n#readme) を見てください。
+**日本語**：Obsidian の vault を、Claude との会話から Notion へ移行するプラグインです。フォルダ構成、ウィキリンク、frontmatter、Dataview のフィールド、添付ファイルを保ったまま移します。dry run で確認してから本実行でき、途中で止まっても続きから再開できます。このプラグインは MCP サーバーを持たず、Claude が o2n のコマンドを 1 つずつ確認を取りながら実行します（Claude Code 向け）。MCP サーバー付きの完全版 [o2n-mcp](https://github.com/TK-WFL/o2n/tree/main/plugin-mcp) は、許可した vault だけを読み、本実行に確認フレーズを求め、Cowork でも使えます。`/plugin marketplace add TK-WFL/o2n` のあと `/plugin install o2n-mcp@o2n` で入れられます。設定と使い方の詳細は [リポジトリの README](https://github.com/TK-WFL/o2n#readme) を見てください。

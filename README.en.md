@@ -74,7 +74,7 @@ npx @tk_wfl/o2n-cli verify  <vaultPath> --deep      # compare against the real N
 
 If it stops halfway, `npx @tk_wfl/o2n-cli resume <vaultPath>` continues where it left off.
 
-> 🧑‍💻 **Not comfortable with the command line?** Use o2n as a Claude plugin (Claude Code / Cowork) or an MCP server and just say "migrate this vault to Notion" → [Using as an MCP server](#-using-as-an-mcp-server)
+> 🧑‍💻 **Not comfortable with the command line?** Use o2n as a Claude plugin (Claude Code / Cowork) or an MCP server and just say "migrate this vault to Notion" → [Using it from Claude](#-using-it-from-claude-plugins-and-mcp-server)
 
 ---
 
@@ -91,7 +91,7 @@ If it stops halfway, `npx @tk_wfl/o2n-cli resume <vaultPath>` continues where it
 | `login --token` | Save the Notion token (input is hidden) | |
 | `logout` | Delete the saved token and disconnect from Notion | |
 | `whoami` | Show the connected Notion workspace | |
-| `mcp allow <vault>` / `mcp disallow <vault>` | Save or remove a vault the MCP server (plugin) may read | |
+| `mcp allow <vault>` / `mcp disallow <vault>` | Save or remove a vault the MCP server (o2n-mcp plugin) may read | |
 | `mcp write on` / `mcp write off` | Save or clear write access to Notion and the confirmation phrase for the MCP server | |
 | `mcp status` | Show the saved MCP settings and the ones actually in effect | |
 
@@ -147,27 +147,41 @@ Disabled by default because the old OAuth polling flow allowed token theft. Only
 
 ---
 
-## 🤖 Using as an MCP server
+## 🤖 Using it from Claude (plugins and MCP server)
 
 ### As a Claude plugin (Claude Code / Cowork)
 
-[`plugin/`](plugin/) is a Claude plugin. It carries the MCP server launch settings, and you enter the token and other values in the settings dialog shown when you enable it. This repository is also a plugin marketplace, so you can add it by its GitHub name, `TK-WFL/o2n`.
+There are two Claude plugins. This repository is also a plugin marketplace, so you can add it by its GitHub name, `TK-WFL/o2n`, and install either one. You only need one of them.
+
+| Plugin | What it is | Where it works |
+|---|---|---|
+| **o2n** ([`plugin/`](plugin/)) | No MCP server. Its skill teaches Claude the o2n commands, and Claude runs them one at a time, asking you first. This is the edition submitted to the plugin directory | Claude Code |
+| **o2n-mcp** ([`plugin-mcp/`](plugin-mcp/)) | The full edition with the MCP server. Claude works through tools. It reads only allowed vaults, keeps writing off by default and needs the confirmation phrase for real runs | Claude Code, Cowork |
 
 In **Claude Code**, run:
 
 ```text
 /plugin marketplace add TK-WFL/o2n
-/plugin install o2n@o2n
+/plugin install o2n@o2n        # no MCP server
+/plugin install o2n-mcp@o2n    # full edition with the MCP server
 ```
+
+Earlier versions of `o2n@o2n` started the MCP server. To keep using its tools, run `/plugin uninstall o2n@o2n`, then `/plugin install o2n-mcp@o2n`.
 
 To try local changes, load a cloned folder directly:
 
 ```bash
 git clone https://github.com/TK-WFL/o2n.git
-claude --plugin-dir ./o2n/plugin
+claude --plugin-dir ./o2n/plugin       # ./o2n/plugin-mcp for o2n-mcp
 ```
 
-In **Cowork**, add `TK-WFL/o2n` as a marketplace where you add plugins, then install o2n from it. After that, save the settings as described under "In Cowork" below.
+#### o2n (no MCP server)
+
+Claude never gets your token. Save it first in a terminal of your own with `npx @tk_wfl/o2n-cli login --token`. Then ask "Migrate the vault at /Users/me/Notes to this Notion page", and Claude runs the scan, plan, dry run, real run and verification commands in order. The real run starts only after you have seen the dry run and said yes. In Cowork, commands run in an isolated sandbox that can't see the token saved in your home folder, so use o2n-mcp there. [plugin/README.md](plugin/README.md) lists what the plugin runs, reads, writes and sends.
+
+#### o2n-mcp (full edition with the MCP server)
+
+You enter the token and other values in the settings dialog shown when you enable it. In **Cowork**, add `TK-WFL/o2n` as a marketplace where you add plugins, then install o2n-mcp from it. After that, save the settings as described under "In Cowork" below.
 
 | Setting | What it does |
 |---|---|
@@ -177,7 +191,7 @@ In **Cowork**, add `TK-WFL/o2n` as a marketplace where you add plugins, then ins
 | Confirmation phrase | At least 16 characters. A real migration starts only when Claude passes this phrase |
 | Notion requests per second | 1 to 10 (default 2) |
 
-The plugin works in Claude Code and Cowork, which can start local MCP servers. Chat on claude.ai does not start local MCP servers.
+o2n-mcp works in Claude Code and Cowork, which can start local MCP servers. Chat on claude.ai does not start local MCP servers.
 
 **In Cowork** there is no settings dialog, so save the settings in a terminal first. When the plugin settings are empty, the MCP server uses these saved values.
 
@@ -187,7 +201,7 @@ npx @tk_wfl/o2n-cli mcp allow <vaultPath>   # a vault it may read
 npx @tk_wfl/o2n-cli mcp write on            # only when you want real runs; sets the confirmation phrase
 ```
 
-`mcp allow` and `mcp write on` only work when run directly in a terminal, so Claude cannot grant itself access through a tool. The values are stored in `~/.o2n/mcp-settings.json` (mode 600). [plugin/README.md](plugin/README.md) lists what the plugin reads, writes and sends.
+`mcp allow` and `mcp write on` only work when run directly in a terminal, so Claude cannot grant itself access through a tool. The values are stored in `~/.o2n/mcp-settings.json` (mode 600). [plugin-mcp/README.md](plugin-mcp/README.md) lists what the plugin reads, writes and sends.
 
 ### Registering it directly in MCP settings
 
@@ -302,7 +316,8 @@ packages/
   core/          # scanner / planner / converter / migrator / state / notion / report
   cli/           # the o2n command (thin wrapper over core)
   mcp-server/    # stdio MCP server (thin wrapper over core)
-plugin/        # Claude plugin (MCP server launch settings and user settings)
+plugin/        # Claude plugin o2n (no MCP server; a skill that runs the CLI), submitted to the plugin directory
+plugin-mcp/    # Claude plugin o2n-mcp (MCP server launch settings and user settings)
 services/
   auth-proxy/    # OAuth code-exchange proxy for `o2n login` (Cloudflare Worker)
 fixtures/test-vault/  # test vault covering every supported syntax
