@@ -1,5 +1,5 @@
 import type { FrontmatterMapping } from './types.js';
-import type { NotionApi } from './notion-client.js';
+import { committedResourceId, type NotionApi } from './notion-client.js';
 import { splitMultiSelectOverflow, truncateRichText } from './property-mapping.js';
 
 function propertySchema(type: FrontmatterMapping['notionPropertyType']): Record<string, unknown> {
@@ -52,15 +52,23 @@ export async function createDatabaseForFolder(
   }
   properties[titlePropertyKey(mappings)] = propertySchema('title');
 
-  const res = await api.createDatabase({
-    parent: { type: 'page_id', page_id: parentPageId },
-    title: [{ type: 'text', text: { content: folderTitle } }],
-    initial_data_source: { properties },
-  });
+  let res: { id: string; data_sources?: Array<{ id: string }> };
+  try {
+    res = await api.createDatabase({
+      parent: { type: 'page_id', page_id: parentPageId },
+      title: [{ type: 'text', text: { content: folderTitle } }],
+      initial_data_source: { properties },
+    });
+  } catch (err) {
+    // 503 でもデータベースが作成済みのことがある（committed_resource_id に ID が入る）。作り直すと
+    // 同じフォルダのデータベースが二重になるため、作成済みのものを読み直して使う
+    const committedId = committedResourceId(err);
+    if (!committedId) throw err;
+    res = await api.getDatabase(committedId);
+  }
 
-  const withDataSources = res as { id: string; data_sources?: Array<{ id: string }> };
-  const dataSourceId = withDataSources.data_sources?.[0]?.id ?? withDataSources.id;
-  return { databaseId: withDataSources.id, dataSourceId };
+  const dataSourceId = res.data_sources?.[0]?.id ?? res.id;
+  return { databaseId: res.id, dataSourceId };
 }
 
 export interface RowPropertyIssue {
