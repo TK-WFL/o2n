@@ -321,3 +321,4 @@ Claude のプラグインディレクトリに 0.7.3 を申請したところ、
 - MCP 付きの完全版は `plugin-mcp/`（o2n-mcp）に移し、マーケットプレイス（`TK-WFL/o2n`）から引き続き配る。以前の `o2n@o2n` 利用者は、MCP のツールを使い続けるには o2n-mcp を入れ直す必要がある（README に記載）。
 - Cowork ではコマンドが隔離された環境で動き、`~/.o2n` に保存したトークンが見えないため、o2n ではなく o2n-mcp を案内する。
 - Claude Code 2.1.346 の `claude plugin validate` では、`plugin/` も `plugin-mcp/` も「These checks found nothing to report」。ただしこれはディレクトリの審査の一部だけで、Verified 組織の規則は含まない。
+- #318 をマージして再スキャンした 5e3a35c では、上の Blocking 2 件は解消し（6 件 fixed）、代わりに「Plugin text adds a server the plugin does not declare」が出た。`plugin/` の README とスキルに o2n-mcp の場所（`plugin-mcp/` へのリンク）と入れ方を書いていたため。別のプラグインにあるサーバーは「名前だけを書き、アドレスと入れ方は書かない」よう求められるので、#319 で o2n-mcp は名前とリポジトリの README へのリンクだけで案内し、入れ方はリポジトリの README と `plugin-mcp/README.md` だけに書くようにした（テストで確かめる）。

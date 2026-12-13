@@ -16,7 +16,7 @@ const pluginRoot = path.join(repoRoot, 'plugin');
 const mcpPluginRoot = path.join(repoRoot, 'plugin-mcp');
 const pluginRoots = [pluginRoot, mcpPluginRoot];
 const editions = ['plugin', 'plugin-mcp'];
-const mcpEditionUrl = 'https://github.com/TK-WFL/o2n/tree/main/plugin-mcp';
+const repoReadmeUrl = 'https://github.com/TK-WFL/o2n#readme';
 
 async function readJson<T>(p: string): Promise<T> {
   return JSON.parse(await fs.readFile(p, 'utf-8')) as T;
@@ -193,12 +193,19 @@ describe('plugin/ (o2n): the edition submitted to the directory has no MCP serve
     }
   });
 
-  it('README とスキルから MCP 付きの完全版（plugin-mcp/）へ案内する', async () => {
+  it('o2n-mcp は名前とリポジトリの README で案内し、入れ方やアドレスは書かない（#319）', async () => {
+    // ディレクトリは、プラグインが宣言していない MCP サーバーを追加させる文を Blocking にする
+    // （Plugin text adds a server the plugin does not declare）。別のプラグインにある場合は、
+    // そのプラグインの名前だけを書き、アドレスと入れ方は書かない
     const readme = await fs.readFile(path.join(pluginRoot, 'README.md'), 'utf-8');
     const skill = await fs.readFile(path.join(pluginRoot, 'skills', 'migrate-vault', 'SKILL.md'), 'utf-8');
     for (const text of [readme, skill]) {
-      expect(text).toContain(mcpEditionUrl);
-      expect(text).toContain('/plugin install o2n-mcp@o2n');
+      expect(text).toContain('o2n-mcp');
+      expect(text).toContain(repoReadmeUrl);
+    }
+    for (const { file, text } of await pluginTexts(pluginRoot)) {
+      expect(text, file).not.toContain('plugin-mcp');
+      expect(text, file).not.toMatch(/o2n-mcp@|o2n-mcp --marketplace|o2n-mcp-server|marketplace add/);
     }
     expect(await exists(path.join(mcpPluginRoot, '.claude-plugin', 'plugin.json'))).toBe(true);
   });

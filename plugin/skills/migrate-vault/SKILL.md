@@ -101,13 +101,8 @@ npx -y @tk_wfl/o2n-cli@0.8.1 report "<vault>"
 ## Common problems
 
 - `404 Could not find page`: the token can't see the parent page. With a personal access token, the user needs access to that page. With an internal integration token, the page must be connected to the integration in Notion.
-- A saved token that `whoami` can't find, although the user ran `login --token`: commands may be running in a sandbox that can't see the user's home folder, as in Cowork. Suggest the full edition below.
+- A saved token that `whoami` can't find, although the user ran `login --token`: commands may be running in a sandbox that can't see the user's home folder, as in Cowork. Mention the other edition below.
 
-## Full edition with an MCP server
+## The other edition: o2n-mcp
 
-The o2n repository also offers `o2n-mcp`, which runs o2n as a local MCP server, so Claude calls its tools instead of shell commands. It adds a list of allowed vaults, keeps writing to Notion off until the user turns it on, asks for a confirmation phrase before a real migration, and works in Cowork. If the user wants that, point them to <https://github.com/TK-WFL/o2n/tree/main/plugin-mcp> and the two commands below, which they type in Claude Code:
-
-```text
-/plugin marketplace add TK-WFL/o2n
-/plugin install o2n-mcp@o2n
-```
+The same author publishes a second plugin, o2n-mcp, which runs o2n as a local MCP server. It adds a list of allowed vaults, keeps writing to Notion off until the user turns it on, asks for a confirmation phrase before a real migration, and works in Cowork. It is not part of this plugin. If the user asks for it, name it and point them to the o2n repository's README at <https://github.com/TK-WFL/o2n#readme>, which explains how to get it. Don't install or configure it yourself.
