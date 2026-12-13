@@ -256,7 +256,7 @@ Claude Desktop / Claude Code の MCP 設定に `npx -y @tk_wfl/o2n-mcp-server` �
 | `icon` `cover` `banner` | ページのアイコン（絵文字・URL・vault 内画像）・カバー（URL・vault 内画像） |
 | `tags`（配列 / `a, b`） | multi_select |
 | Dataview の `key:: value` `[key:: value]` | database モードではプロパティにする（frontmatter が優先。`plan --no-inline-fields` で無効） |
-| `> [!type]` callout | 全 13 種別＋別名を色・アイコンに対応。`[!type]-` はトグル。コードブロックやネストも保持 |
+| `> [!type]` callout | 全 13 種別＋別名を色・アイコンに対応。`[!type]-` はトグル。コードブロックやネストも保持。独自の種別は既定の見た目で、`[!type\|no-icon]` の `\|` 以降は読み捨て |
 | `==text==` `==🔴text==` | ハイライト（色付きは色を反映） |
 | `- [ ]` `- [x]` | To-do。`[/]` `[-]` 等は未完了に正規化し元記号を本文に残す |
 | `#` 〜 `####` | 見出し（h5/h6 は h4 に降格しレポートに記録） |
