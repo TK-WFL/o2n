@@ -157,6 +157,11 @@ export interface NoteState {
    * 後の実行でリンク先のページができたら、ブロック単位でリンクに書き換える
    */
   deferredLinks?: DeferredLink[];
+  /**
+   * ページに送った本文の見出し（`#`〜`####`、コードブロックの中は除く）の数（#351）。
+   * `verify --deep` が Notion のページの見出しの数と比べ、欠けを見つける。古い state には無い
+   */
+  headings?: number;
 }
 
 export type FileStatus = 'pending' | 'uploaded' | 'attached' | 'failed' | 'skipped';

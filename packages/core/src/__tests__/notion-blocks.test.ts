@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MAX_PAYLOAD_BYTES,
-  attachmentBlockType,
-  buildFrontmatterMetaCallout,
-  shouldUseAsyncWrite,
-  splitMarkdownForPayload,
-  splitMarkdownUnits,
-} from '../notion-blocks.js';
+import { MAX_PAYLOAD_BYTES, attachmentBlockType, buildFrontmatterMetaCallout, shouldUseAsyncWrite, splitMarkdownForPayload, splitMarkdownUnits, countHeadings } from '../notion-blocks.js';
 
 /** MAX_PAYLOAD_BYTES を確実に超える段落列（各段落 ~1KB） */
 function paragraphs(n: number, prefix = 'p'): string {
@@ -151,5 +144,17 @@ describe('attachmentBlockType', () => {
     ['mp4', 'video'], ['mov', 'video'], ['zip', 'file'], ['', 'file'],
   ])('%s → %s', (ext, expected) => {
     expect(attachmentBlockType(ext)).toBe(expected);
+  });
+});
+
+describe('countHeadings（#351）', () => {
+  it('# から #### までの見出しを数え、コードブロックの中は数えない', () => {
+    expect(countHeadings('# a\n\n## b\n\n### c\n\n#### d\n\n##### e')).toBe(4);
+    expect(countHeadings('#tag\n本文 # 途中')).toBe(0);
+    expect(countHeadings('```\n# x\n```\n# y')).toBe(1);
+    expect(countHeadings('````md\n```\n# x\n```\n````\n## y')).toBe(1);
+    expect(countHeadings('~~~\n# x\n~~~')).toBe(0);
+    expect(countHeadings('- 項目\n\t## 子の見出し')).toBe(1);
+    expect(countHeadings('')).toBe(0);
   });
 });

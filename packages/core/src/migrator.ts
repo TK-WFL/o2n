@@ -14,6 +14,7 @@ import {
   splitMarkdownForPayload,
   shouldUseAsyncWrite,
   startsWithHeading1,
+  countHeadings,
   buildAttachmentBlock,
 } from './notion-blocks.js';
 import type { DeferredLink, MigrationPlan, NoteRecord, NoteStatus, ReportEntry, VaultInventory } from './types.js';
@@ -516,6 +517,8 @@ async function runPass1(
     const insertAll = startsWithHeading1(chunks[0]);
     const createParams = insertAll ? { parent, properties } : { parent, markdown: chunks[0], properties };
     const inserts = insertAll ? chunks : chunks.slice(1);
+    // verify --deep で Notion 側の見出しの欠けを見つけるために、送る見出しの数を記録する（#351）
+    const headings = countHeadings(markdown);
 
     try {
       if (dryRun) {
@@ -531,6 +534,7 @@ async function runPass1(
           pageId: `dry-run-${note.path}`,
           pageUrl: `https://www.notion.so/dry-run-${encodeURIComponent(note.path)}`,
           contentHash: hash,
+          headings,
         });
         done += 1;
         onProgress?.(done, total, note.path);
@@ -558,7 +562,7 @@ async function runPass1(
           return;
         }
         // 添付・リンクは新しい本文のプレースホルダーに対して Pass2/3 で再解決する
-        await state.setNote(note.path, { status: 'created', pageId: existing.pageId, pageUrl: existing.pageUrl, contentHash: hash });
+        await state.setNote(note.path, { status: 'created', pageId: existing.pageId, pageUrl: existing.pageUrl, contentHash: hash, headings });
         report.push({
           category: 'downgraded',
           path: note.path,
@@ -590,7 +594,7 @@ async function runPass1(
           shouldUseAsyncWrite(chunk),
         );
       }
-      await state.setNote(note.path, { status: 'created', pageId: page.id, pageUrl: page.url, contentHash: hash });
+      await state.setNote(note.path, { status: 'created', pageId: page.id, pageUrl: page.url, contentHash: hash, headings });
     } catch (err) {
       // ブロック上限（#70）: 残りのノートも全て同じ理由で失敗するので、1ノートごとに無駄な
       // リクエストを送らず即座に中断する。このノートの state は未着手のまま残すため、

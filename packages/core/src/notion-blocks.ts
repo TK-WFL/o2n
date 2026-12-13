@@ -232,6 +232,26 @@ export function startsWithHeading1(markdown: string | undefined): boolean {
 }
 
 /**
+ * markdown の見出し（`#`〜`####`）の数。フェンスで囲んだコードブロックの中は数えない。リストや callout の
+ * 子として字下げされた見出しも数える。o2n が送った本文と、Notion から GET した本文の両方に使う（#351）
+ */
+export function countHeadings(markdown: string): number {
+  let count = 0;
+  let fence: string | undefined;
+  for (const line of markdown.split('\n')) {
+    const m = /^[ \t]*(`{3,}|~{3,})/.exec(line);
+    if (m) {
+      const marker = m[1]!;
+      if (fence === undefined) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = undefined;
+      continue;
+    }
+    if (fence === undefined && /^[ \t]*#{1,4}(?:[ \t]|$)/.test(line)) count += 1;
+  }
+  return count;
+}
+
+/**
  * allow_async=true を使うか。splitMarkdownForPayload のチャンクは常に MAX_PAYLOAD_BYTES 以下なので
  * 現状この関数が true を返すことはない（意図的）。非同期書き込みは完了を status_url で
  * ポーリングしてから次の insert_content を送る必要があり、その実装が無いまま有効化すると

@@ -35,6 +35,9 @@ describe('先頭が見出し 1 のノート（#349）', () => {
     expect((insert!.body as { insert_content: { content: string } }).insert_content.content).toMatch(/^# 見出しA\n/);
     expect(mock.getPageMarkdown(pageId)).toMatch(/^# 見出しA\n/);
     expect(state.getNote('Heading.md')?.status).toBe('done');
+    // verify --deep が比べる見出しの数（#351）
+    expect(state.getNote('Heading.md')?.headings).toBe(1);
+    expect(state.getNote('Plain.md')?.headings).toBe(1);
   });
 
   it('先頭が見出し 1 でなければ、これまでどおり POST /pages に本文を付ける', async () => {

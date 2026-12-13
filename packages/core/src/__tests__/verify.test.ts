@@ -118,6 +118,22 @@ describe('deepVerifyNotes（#81）', () => {
     expect(result.issues[0]!.message).toContain('3 件あるはずですが 2 件');
   });
 
+  it('見出しの数が送った本文より少なければ heading_shortfall（記録の無い古い state は比べない、#351）', async () => {
+    const { api } = mockApi({
+      p1: '本文\n\n## 二つ目', // 先頭の見出し 1 が消えた
+      p2: '# 一つ目\n\n## 二つ目\n\n```\n# コードの中は数えない\n```',
+      p3: '見出しなし',
+    });
+    const state = stateWith({
+      'A.md': { status: 'done', pageId: 'p1', headings: 2 },
+      'B.md': { status: 'done', pageId: 'p2', headings: 2 },
+      'C.md': { status: 'done', pageId: 'p3' },
+    });
+    const result = await deepVerifyNotes(api, state);
+    expect(result.issues).toMatchObject([{ path: 'A.md', kind: 'heading_shortfall' }]);
+    expect(result.issues[0]!.message).toContain('2 件あるはずですが 1 件');
+  });
+
   it('5xx が続いた場合は fetch_error として記録し、他のノートの検査は続ける', async () => {
     const { api } = mockApi({ p1: 503, p2: 'ok' });
     const progress: string[] = [];

@@ -57,6 +57,7 @@ const noteStateSchema = z.object({
   error: z.string().optional(),
   attachedPlaceholders: z.array(z.string()).optional(),
   deferredLinks: z.array(z.object({ targetPath: z.string(), text: z.string(), displayText: z.string() })).optional(),
+  headings: z.number().int().nonnegative().optional(),
 });
 
 const fileStateSchema = z.object({

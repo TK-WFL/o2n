@@ -10,6 +10,7 @@
       "pageId": "page-13",
       "pageUrl": "https://www.notion.so/page-13",
       "contentHash": "sha256:0a7de3d75fb78a7044612ea06311df078983f84d5d6e8d7b496f30de4a70f9ea",
+      "headings": 1,
       "deferredLinks": null
     },
     "FrontmatterAllTypes.md": {
@@ -17,6 +18,7 @@
       "pageId": "page-14",
       "pageUrl": "https://www.notion.so/page-14",
       "contentHash": "sha256:6644aedf4342a5eca8bc07f81448638d4d8b9a22ea35417ddc422b69335b6720",
+      "headings": 1,
       "deferredLinks": null
     },
     "Note A.md": {
@@ -24,6 +26,7 @@
       "pageId": "page-15",
       "pageUrl": "https://www.notion.so/page-15",
       "contentHash": "sha256:ff00eadb70a7fce6601537370723de048ce4003c3b9c18d12c13472214a69830",
+      "headings": 1,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧","⟦o2n-file-1⟧","⟦o2n-file-2⟧"]
     },
@@ -32,6 +35,7 @@
       "pageId": "page-16",
       "pageUrl": "https://www.notion.so/page-16",
       "contentHash": "sha256:2839ff2dda9c74fe36c5bda39abbce4cc8f2c6398b4c9ab976abc5829d84ea56",
+      "headings": 1,
       "deferredLinks": null
     },
     "絵文字🎉ノート.md": {
@@ -39,6 +43,7 @@
       "pageId": "page-17",
       "pageUrl": "https://www.notion.so/page-17",
       "contentHash": "sha256:8984e76b2daf04d94f825506ed0e7d7acf7c95a3f84e8c3fc54300f2ffe0de54",
+      "headings": 1,
       "deferredLinks": null
     },
     "DatabaseFolder/Row1.md": {
@@ -46,6 +51,7 @@
       "pageId": "page-18",
       "pageUrl": "https://www.notion.so/page-18",
       "contentHash": "sha256:ee789da7caddd66057bdc1146a0461d0159df3501eedb665b0ae9691cc4d124b",
+      "headings": 0,
       "deferredLinks": null
     },
     "DatabaseFolder/Row2.md": {
@@ -53,6 +59,7 @@
       "pageId": "page-19",
       "pageUrl": "https://www.notion.so/page-19",
       "contentHash": "sha256:39ad17e4637b25fa56d353ee4e32cff3c829cacc38843b9a0de52018468d4f8f",
+      "headings": 0,
       "deferredLinks": null
     },
     "DatabaseFolder/Row3.md": {
@@ -60,6 +67,7 @@
       "pageId": "page-20",
       "pageUrl": "https://www.notion.so/page-20",
       "contentHash": "sha256:b7333c50061a2487322c72e58fdec602018ba280e98f28808c9351b11855aff6",
+      "headings": 0,
       "deferredLinks": null
     },
     "Folder1/Note B.md": {
@@ -67,6 +75,7 @@
       "pageId": "page-21",
       "pageUrl": "https://www.notion.so/page-21",
       "contentHash": "sha256:73887f7a36b4864721132176cf4e3fbbade872fd9830115da107ef97e6e7494c",
+      "headings": 2,
       "deferredLinks": null
     },
     "Folder1/Same Name.md": {
@@ -74,6 +83,7 @@
       "pageId": "page-22",
       "pageUrl": "https://www.notion.so/page-22",
       "contentHash": "sha256:c7ecb1fa121fdbb25922df5befff9495bfb38ee8b2787b0255ae40748bdb093d",
+      "headings": 0,
       "deferredLinks": null
     },
     "Folder2/Same Name.md": {
@@ -81,6 +91,7 @@
       "pageId": "page-23",
       "pageUrl": "https://www.notion.so/page-23",
       "contentHash": "sha256:cd551e12880c52a432c582c4cd7e1045f69a126cbd2e90f6d09a138ed011f6a7",
+      "headings": 0,
       "deferredLinks": null
     },
     "Phase2/Aliased.md": {
@@ -88,6 +99,7 @@
       "pageId": "page-24",
       "pageUrl": "https://www.notion.so/page-24",
       "contentHash": "sha256:9d6ed9b99bfb0d258c3802671e13645e420887a531cd50582ed65f616d36cd8d",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/AliasLinker.md": {
@@ -95,6 +107,7 @@
       "pageId": "page-25",
       "pageUrl": "https://www.notion.so/page-25",
       "contentHash": "sha256:6a7e7b258572692a262e08fb75c837e7f698a886bd76f4c24952dae9ebc5f954",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/Callouts2.md": {
@@ -102,6 +115,7 @@
       "pageId": "page-26",
       "pageUrl": "https://www.notion.so/page-26",
       "contentHash": "sha256:26c17dbaaec381640cc7e99957a0ec27bca2f7a688d4a1f9ba8399a54c1ea0ef",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/Drawing.excalidraw.md": {
@@ -109,6 +123,7 @@
       "pageId": "page-27",
       "pageUrl": "https://www.notion.so/page-27",
       "contentHash": "sha256:bb9c6cafe148f97e103958e741f38b8b9472e93985bb9f9c5ed2144cd5bf4957",
+      "headings": 0,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧"]
     },
@@ -117,6 +132,7 @@
       "pageId": "page-28",
       "pageUrl": "https://www.notion.so/page-28",
       "contentHash": "sha256:947b826f4dfa1b9fd44b970204fcad31926777b9638c00db07ec2e271f7acdad",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/EmbedTarget.md": {
@@ -124,6 +140,7 @@
       "pageId": "page-29",
       "pageUrl": "https://www.notion.so/page-29",
       "contentHash": "sha256:9f44e2f9c1f658351e167a9fc7e9464ab74ee0dab484d69e98cb29962e2bfa0c",
+      "headings": 3,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧"]
     },
@@ -132,6 +149,7 @@
       "pageId": "page-30",
       "pageUrl": "https://www.notion.so/page-30",
       "contentHash": "sha256:9914ad70519d4d66a4b6acb78d554acd29eea6784520b3c00efb6e3c03588f19",
+      "headings": 6,
       "deferredLinks": null
     },
     "Phase2/Highlights.md": {
@@ -139,6 +157,7 @@
       "pageId": "page-31",
       "pageUrl": "https://www.notion.so/page-31",
       "contentHash": "sha256:2f5849445c773c59ef98e7911c6a5195e37a3a19fbff3d2b2d540dbd95cbb7a2",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/InlineCode.md": {
@@ -146,6 +165,7 @@
       "pageId": "page-32",
       "pageUrl": "https://www.notion.so/page-32",
       "contentHash": "sha256:673f0362258025c0cee01bcc6ac6d770c649410b1094599d731f05201f271a80",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase2/LongNote.md": {
@@ -153,6 +173,7 @@
       "pageId": "page-33",
       "pageUrl": "https://www.notion.so/page-33",
       "contentHash": "sha256:afa747c2c47002bbd8ed3f193c17ec892f765830262b8148dc198dc751068093",
+      "headings": 1,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧","⟦o2n-file-1⟧"]
     },
@@ -161,6 +182,7 @@
       "pageId": "page-34",
       "pageUrl": "https://www.notion.so/page-34",
       "contentHash": "sha256:4966b55659ab99dea6f4a8b0461b59d475f7b7455ee9bd9167ad15aaccb05882",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase3/CalloutCode.md": {
@@ -168,6 +190,7 @@
       "pageId": "page-35",
       "pageUrl": "https://www.notion.so/page-35",
       "contentHash": "sha256:504e7bd62e090dd020a72a502f9fb4b1fabaa69105b1325d29fbd008241f6092",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase3/CaseLink.md": {
@@ -175,6 +198,7 @@
       "pageId": "page-36",
       "pageUrl": "https://www.notion.so/page-36",
       "contentHash": "sha256:37e9edfe588f473eca70ce8eb85f381020ab24016c656c2db0e1514b4c6f02ab",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase3/Embeds2.md": {
@@ -182,6 +206,7 @@
       "pageId": "page-37",
       "pageUrl": "https://www.notion.so/page-37",
       "contentHash": "sha256:e163df63a5d0c69bfe316f505845e7211bea82a254fe33f74ab9684d0ef040c0",
+      "headings": 1,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧","⟦o2n-file-1⟧","⟦o2n-file-2⟧"]
     },
@@ -190,6 +215,7 @@
       "pageId": "page-38",
       "pageUrl": "https://www.notion.so/page-38",
       "contentHash": "sha256:6025557a9ebd0944de24a2c2327991740e075a522b5d6881f4b825c3ddf1cc06",
+      "headings": 1,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧","⟦o2n-file-1⟧"]
     },
@@ -198,6 +224,7 @@
       "pageId": "page-39",
       "pageUrl": "https://www.notion.so/page-39",
       "contentHash": "sha256:8a1f8c577b60019ec1ba1194f76f333a6eb1b4daf8a890f60af923e34f3bfab5",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase5/Links.md": {
@@ -205,6 +232,7 @@
       "pageId": "page-40",
       "pageUrl": "https://www.notion.so/page-40",
       "contentHash": "sha256:37d77deca621a08161d7f5ce8696ff9fc7930d1fe25bd26258a2ef9d72a5cda1",
+      "headings": 3,
       "deferredLinks": null,
       "attachedPlaceholders": ["⟦o2n-file-0⟧","⟦o2n-file-1⟧"]
     },
@@ -213,6 +241,7 @@
       "pageId": "page-41",
       "pageUrl": "https://www.notion.so/page-41",
       "contentHash": "sha256:628a6cae639be7ece32e823cafcc6004186bcfbd0605733a395d45240ee70216",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase6/Dataview/task-b.md": {
@@ -220,6 +249,7 @@
       "pageId": "page-42",
       "pageUrl": "https://www.notion.so/page-42",
       "contentHash": "sha256:4c613cc2cde9a6101d72f7162945a73c8037c63ffebc0f9f1ecc15f80d61dac8",
+      "headings": 1,
       "deferredLinks": null
     },
     "Phase6/Dataview/task-c.md": {
@@ -227,6 +257,7 @@
       "pageId": "page-43",
       "pageUrl": "https://www.notion.so/page-43",
       "contentHash": "sha256:409c3bb5c8710da3bf7dc452c80d8d57d482849f456e9fd3b4774ce35eb2aa4a",
+      "headings": 1,
       "deferredLinks": null
     },
     "日本語フォルダ/日本語ノート.md": {
@@ -234,6 +265,7 @@
       "pageId": "page-44",
       "pageUrl": "https://www.notion.so/page-44",
       "contentHash": "sha256:640abd077b5c717f7bcfd1eaaa2062c38b994c9b4e6447eece696473c71e7467",
+      "headings": 1,
       "deferredLinks": null
     }
   },
