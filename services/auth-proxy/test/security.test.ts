@@ -344,4 +344,47 @@ describe('OAuth security helpers', () => {
       message: 'The request could not be processed.',
     });
   });
+  it('セッション側が返した利用者側の誤りは 500 にせず、そのステータスで返す', async () => {
+    const state = '12345678-1234-4123-8123-123456789abc';
+    const { namespace } = createSessionHarness();
+    const env = readyBindings({ OAUTH_SESSIONS: namespace });
+    const post = (path: string, body: unknown) => authProxy.fetch(
+      new Request(`https://auth.example.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify(body),
+      }),
+      env as never,
+    );
+    const registration = { state, port: 30_000, secretHash: 'a'.repeat(64) };
+    const exchange = { state, handoffCode: '12345678-1234-4123-8123-123456789abc', sessionSecret: 'b'.repeat(64) };
+
+    // 承認が終わっていないセッションの交換は「見つからない」
+    expect((await post('/exchange', exchange)).status).toBe(404);
+    expect((await post('/session', registration)).status).toBe(200);
+    // 同じ state の二重登録
+    const duplicate = await post('/session', registration);
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ error: 'session_conflict' });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ access_token: 'notion-token', workspace_name: 'WS' })));
+    try {
+      const callback = await authProxy.fetch(
+        new Request(`https://auth.example.test/callback?state=${state}&code=one-time-code`, { headers: { 'CF-Connecting-IP': '203.0.113.10' } }),
+        env as never,
+      );
+      expect(callback.status).toBe(302);
+      // 引き継ぎコードを含むリダイレクトはキャッシュさせない
+      expect(callback.headers.get('Cache-Control')).toBe('no-store');
+      expect(callback.headers.get('Referrer-Policy')).toBe('no-referrer');
+      expect(callback.headers.get('Location')).toContain('http://127.0.0.1:30000/callback?');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    // 照合に失敗した交換
+    const wrong = await post('/exchange', exchange);
+    expect(wrong.status).toBe(403);
+    expect(await wrong.json()).toMatchObject({ error: 'invalid_grant' });
+  });
 });

@@ -67,7 +67,8 @@ export function buildPlan(inventory: VaultInventory, opts: PlannerOptions): Migr
   const folders = suggestFolderModes(inventory, opts);
   const notesByPath = new Map(inventory.notes.map((n) => [n.path, n]));
 
-  const frontmatterMappings: Record<string, MigrationPlan['frontmatterMappings'][string]> = {};
+  // フォルダ名がキーになるので、`__proto__` 等の名前でも通常のキーとして持てるようプロトタイプ無しにする
+  const frontmatterMappings = Object.create(null) as Record<string, MigrationPlan['frontmatterMappings'][string]>;
   for (const folder of folders) {
     if (folder.mode !== 'database') continue;
     const notePaths = inventory.folderTree[folder.folderPath] ?? [];

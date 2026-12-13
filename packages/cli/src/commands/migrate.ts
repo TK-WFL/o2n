@@ -4,6 +4,7 @@ import {
   scanVault,
   runMigration,
   wasAborted,
+  summarizeState,
   NotionClient,
   NotionApi,
   StateStore,
@@ -50,7 +51,7 @@ export function progressPrinter(quiet: boolean): (done: number, total: number, n
   };
 }
 
-/** exit code: 0=全件成功, 1=一部failed, 2=致命的エラー */
+/** exit code: 0=全件成功, 1=一部failedまたは未完了, 2=致命的エラー */
 export async function migrateCommand(vaultPath: string, opts: MigrateCommandOptions): Promise<number> {
   const dryRun = opts.dryRun ?? false;
   const planOption = opts.plan ?? path.join(vaultPath, '.o2n', 'plan.json');
@@ -108,8 +109,16 @@ export async function migrateCommand(vaultPath: string, opts: MigrateCommandOpti
   await writeReport(vaultPath, report, state.snapshot, dryRun);
 
   const failedCount = Object.values(state.snapshot.notes).filter((n) => n.status === 'failed').length;
-  console.log(`\n成功: ${report.successCount}件 / 失敗: ${failedCount}件`);
+  // リンク解決に失敗したノートは failed にならず created のまま残り、フォルダを作れなかったノートは
+  // state に記録されないまま残るので、失敗とは別に「未完了」として数える。
+  // dry-run は実際には何も作らないので数えない
+  const leftover = summarizeState(state.snapshot, inventory);
+  const incompleteCount = dryRun ? 0 : leftover.incomplete.length + leftover.untracked.length;
+  console.log(`\n成功: ${report.successCount}件 / 失敗: ${failedCount}件${incompleteCount > 0 ? ` / 未完了: ${incompleteCount}件` : ''}`);
   console.log(`レポート: ${safeLine(reportPath(vaultPath, dryRun))}`);
+  if (incompleteCount > 0) {
+    console.error(`\n⚠ 移行が終わっていないノートが${incompleteCount}件あります（リンクの解決などが未完了、または未着手）。\`o2n resume <vaultPath>\` で続きから再開できます。`);
+  }
   if (wasAborted(entries)) {
     const aborted = entries.find((e) => e.category === 'aborted');
     console.error(`\n⚠ ${safeText(aborted?.message ?? '移行を中断しました')}`);
@@ -119,5 +128,5 @@ export async function migrateCommand(vaultPath: string, opts: MigrateCommandOpti
     for (const e of entries) console.log(`  [${e.category}] ${safeLine(e.path)}: ${safeText(e.message)}`);
   }
 
-  return failedCount > 0 || wasAborted(entries) ? 1 : 0;
+  return failedCount > 0 || incompleteCount > 0 || wasAborted(entries) ? 1 : 0;
 }

@@ -248,6 +248,25 @@ export function resolveNoteLink(
 }
 
 /**
+ * 候補のうち、vault 相対パス（拡張子あり・なし）が指定のパスと一致するか、その末尾（`/` 区切り）に
+ * 一致するものを返す。完全一致を優先し、無ければ大文字小文字を区別せずに探す。
+ * `./` `../` で始まる指定はリンク元ノートのフォルダからの相対パスとして読む
+ */
+function narrowByPath(candidates: string[], target: string, sourcePath: string): string[] {
+  const relative = /^\.\.?\//.test(target)
+    ? path.posix.normalize(path.posix.join(path.posix.dirname(sourcePath), target))
+    : target;
+  const wanted = relative.replace(/^\/+/, '');
+  if (wanted === '' || wanted.startsWith('../')) return [];
+  const matches = (p: string, w: string): boolean =>
+    [p, p.replace(/\.[^./]+$/, '')].some((c) => c === w || c.endsWith(`/${w}`));
+  const exact = candidates.filter((p) => matches(p, wanted));
+  if (exact.length > 0) return exact;
+  const lower = wanted.toLowerCase();
+  return candidates.filter((p) => matches(p.toLowerCase(), lower));
+}
+
+/**
  * Obsidianの挙動に合わせたノート名解決: ファイル名一致→曖昧ならパス近接→なお曖昧なら警告
  */
 export function resolveByFilename(
@@ -256,7 +275,14 @@ export function resolveByFilename(
   nameIndex: Map<string, string[]>,
 ): { resolved: string | null; warning?: NoteResolutionWarning } {
   const key = path.posix.basename(target);
-  const candidates = [...new Set(lookupIndex(nameIndex, key))];
+  let candidates = [...new Set(lookupIndex(nameIndex, key))];
+  // フォルダ付きの指定（`[[B/Note]]`、`../../B/img.png`）は、そのパスに一致する候補を優先する。
+  // ファイル名だけで引くと、同名のファイルが複数あるときに書かれたフォルダを無視して
+  // リンク元に近い別のファイルへ繋がってしまう。パスが一致する候補が無ければ従来通りファイル名で探す
+  if (candidates.length > 1 && target.includes('/')) {
+    const narrowed = narrowByPath(candidates, target, sourcePath);
+    if (narrowed.length > 0) candidates = narrowed;
+  }
   if (candidates.length === 0) {
     return {
       resolved: null,
@@ -334,14 +360,17 @@ export async function scanVault(vaultPath: string): Promise<VaultInventory> {
   const attachments: AttachmentRef[] = [];
   const warnings: NoteResolutionWarning[] = [];
   const skipped: SkippedFile[] = [];
-  const folderTree: Record<string, string[]> = {};
-  const frontmatterKeyStats: Record<string, number> = {};
+  // フォルダ名や frontmatter のキーは vault 由来なので、`constructor` や `__proto__` という名前でも
+  // Object.prototype の同名プロパティと混ざらないよう、プロトタイプの無いオブジェクトに集める
+  // （`{}` だと `constructor` という名前のフォルダでスキャン全体が例外で止まっていた）
+  const folderTree: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+  const frontmatterKeyStats: Record<string, number> = Object.create(null) as Record<string, number>;
 
   const allFileSet = new Set(allFiles);
   for (const relPath of allFiles) {
     const ext = relPath.split('.').pop()?.toLowerCase() ?? '';
-    const reason = NON_CONVERTIBLE_EXTENSIONS[ext];
-    if (reason) skipped.push({ path: relPath, reason });
+    // 拡張子が `constructor` 等でも Object.prototype のプロパティを拾わない
+    if (Object.hasOwn(NON_CONVERTIBLE_EXTENSIONS, ext)) skipped.push({ path: relPath, reason: NON_CONVERTIBLE_EXTENSIONS[ext]! });
   }
 
   for (const relPath of mdPaths) {
@@ -447,9 +476,8 @@ export async function scanVault(vaultPath: string): Promise<VaultInventory> {
       const decoded = safeDecodeUri(url);
       const ext = extensionOf(decoded);
       if (!isFileExtension(ext)) continue;
-      const resolved =
-        resolveByFilename(path.posix.normalize(path.posix.join(path.posix.dirname(relPath), decoded)), relPath, attachmentIndex).resolved ??
-        resolveByFilename(decoded, relPath, attachmentIndex).resolved;
+      // 書かれたパスのまま渡す（`../` はノートのフォルダ基準で、`B/img.png` は vault 内のパスの末尾として照合される）
+      const resolved = resolveByFilename(decoded, relPath, attachmentIndex).resolved;
       if (resolved || (isImage && MEDIA_EXTENSIONS.has(ext))) {
         attachments.push({ sourcePath: relPath, targetPath: resolved, raw, extension: ext });
       }
