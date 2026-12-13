@@ -8,7 +8,7 @@ description: Migrate an Obsidian vault into Notion with the o2n command-line too
 o2n is a command-line tool published on npm as `@tk_wfl/o2n-cli`. Run it with the exact version this plugin was tested with, always written in full:
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 <command> <arguments>
+npx -y @tk_wfl/o2n-cli@0.8.2 <command> <arguments>
 ```
 
 It needs Node.js 22.22.2 or later (24.15 or later on Node 24). If a command fails before o2n starts, run `node --version` and tell the user what to install.
@@ -30,13 +30,13 @@ Ask for the absolute path of the vault and the Notion page that should hold the 
 ### 2. Notion token
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 whoami
+npx -y @tk_wfl/o2n-cli@0.8.2 whoami
 ```
 
 If it says no token is saved, ask the user to open a terminal of their own, outside this conversation, and run:
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 login --token
+npx -y @tk_wfl/o2n-cli@0.8.2 login --token
 ```
 
 It asks for the token without showing it, checks it with Notion and saves it in `~/.o2n/credentials.json`. A personal access token is recommended: in Notion, open Developers, then Personal access tokens, then New token. Wait until the user says it is done, then run `whoami` again.
@@ -44,7 +44,7 @@ It asks for the token without showing it, checks it with Notion and saves it in 
 ### 3. Scan
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 scan "<vault>" --json
+npx -y @tk_wfl/o2n-cli@0.8.2 scan "<vault>" --json
 ```
 
 This only reads the vault. Summarize the notes, attachments and folders it found, the estimated block count, and any `blockLimitWarning`, skipped files or warnings.
@@ -52,7 +52,7 @@ This only reads the vault. Summarize the notes, attachments and folders it found
 ### 4. Plan
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 plan "<vault>" --parent <page-id>
+npx -y @tk_wfl/o2n-cli@0.8.2 plan "<vault>" --parent <page-id>
 ```
 
 This writes the plan to `<vault>/.o2n/plan.json`. o2n suggests turning some folders into Notion databases, and without a terminal it keeps them as page trees. Tell the user which folders were suggested and why. If they want those folders as databases, run the same command again with `--yes`. If they want to choose folder by folder, they can run the `plan` command in their own terminal, where it asks about each folder.
@@ -66,7 +66,7 @@ Other options, when the user asks for them:
 ### 5. Dry run
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 migrate "<vault>" --dry-run --quiet
+npx -y @tk_wfl/o2n-cli@0.8.2 migrate "<vault>" --dry-run --quiet
 ```
 
 Nothing is written to Notion. Report what would be created and any warnings. The full dry run report is in `<vault>/.o2n/report.dry-run.md`. Then ask the user whether to run the real migration.
@@ -76,13 +76,13 @@ Nothing is written to Notion. Report what would be created and any warnings. The
 Only after the user said yes:
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 migrate "<vault>" --quiet
+npx -y @tk_wfl/o2n-cli@0.8.2 migrate "<vault>" --quiet
 ```
 
 A large vault can take longer than one Bash call allows. Run the command in the background, or suggest that the user runs it in their own terminal. If the run stops for any reason, continue it with `resume`, which also needs the user's yes:
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 resume "<vault>" --quiet
+npx -y @tk_wfl/o2n-cli@0.8.2 resume "<vault>" --quiet
 ```
 
 Exit code 0 means every note was migrated, 1 means some notes failed or are unfinished, and 2 means o2n could not run. After exit code 1, show the report and offer to `resume`.
@@ -92,8 +92,8 @@ On Notion Business or Enterprise, the user can speed up large migrations by putt
 ### 7. Verify and report
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 verify "<vault>" --deep --json
-npx -y @tk_wfl/o2n-cli@0.8.1 report "<vault>"
+npx -y @tk_wfl/o2n-cli@0.8.2 verify "<vault>" --deep --json
+npx -y @tk_wfl/o2n-cli@0.8.2 report "<vault>"
 ```
 
 `verify --deep` reads the Notion pages back and compares them with the vault, without changing anything. `report` shows `<vault>/.o2n/report.md`. Summarize mismatches, unresolved links and warnings, and give the user the Notion URL of the parent page.

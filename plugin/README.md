@@ -31,10 +31,10 @@ Install o2n from the Claude plugin directory, or from the [o2n repository](https
 Claude never asks for your token. Save it once in a terminal of your own:
 
 ```bash
-npx -y @tk_wfl/o2n-cli@0.8.1 login --token
+npx -y @tk_wfl/o2n-cli@0.8.2 login --token
 ```
 
-It asks for the token without showing it, checks it with Notion and saves it in `~/.o2n/credentials.json`, readable only by you. A personal access token is recommended: in Notion, open Developers, then Personal access tokens, then New token. It writes with your own permissions, so you do not need to connect pages to an integration. To remove the saved token, run `npx -y @tk_wfl/o2n-cli@0.8.1 logout`.
+It asks for the token without showing it, checks it with Notion and saves it in `~/.o2n/credentials.json`, readable only by you. A personal access token is recommended: in Notion, open Developers, then Personal access tokens, then New token. It writes with your own permissions, so you do not need to connect pages to an integration. To remove the saved token, run `npx -y @tk_wfl/o2n-cli@0.8.2 logout`.
 
 ## How to use it
 
@@ -59,7 +59,7 @@ o2n-mcp is not part of this plugin and is not listed in the plugin directory. Th
 
 ## What the plugin runs, reads, writes and sends
 
-- **Runs**: nothing by itself. The plugin has no MCP server, hooks or scripts. Its skill tells Claude to run `npx -y @tk_wfl/o2n-cli@0.8.1 <command>`, always with that exact version, through Claude Code's Bash tool, which asks you first. npx downloads that package and its dependencies from the npm registry. The package is published from the public repository with npm provenance.
+- **Runs**: nothing by itself. The plugin has no MCP server, hooks or scripts. Its skill tells Claude to run `npx -y @tk_wfl/o2n-cli@0.8.2 <command>`, always with that exact version, through Claude Code's Bash tool, which asks you first. npx downloads that package and its dependencies from the npm registry. The package is published from the public repository with npm provenance.
 - **Reads**:
   - Markdown notes and attachments inside the vault you name.
   - `~/.o2n/credentials.json`, the token you saved with `login --token`.
