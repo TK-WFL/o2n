@@ -36,6 +36,8 @@ describe('mcp-settings.json の保存と読み込み (#170)', () => {
     const settings: McpSettings = { version: 1, allowedVaults: ['/v'], writeEnabled: true, writeConfirmationToken: PHRASE };
     await saveMcpSettings(settings);
     expect(await loadMcpSettings()).toEqual(settings);
+    // Windows の fs.Stats.mode は owner/group/other を区別しないので、権限ビットは POSIX だけで確かめる
+    if (process.platform === 'win32') return;
     expect((await fs.stat(path.join(homePath, '.o2n', 'mcp-settings.json'))).mode & 0o777).toBe(0o600);
   });
 

@@ -10,6 +10,12 @@ import {
   validateTrustedDirectoryAncestry,
 } from '../local-state-io.js';
 
+/**
+ * Windows の fs.Stats.mode は owner/group/other を区別せず、chmod も読み取り専用の属性しか変えない。
+ * 権限ビットで拒否・縮小することを確かめるテストは POSIX だけで動かし、読み書きそのものは Windows でも確かめる（#323）
+ */
+const posixModes = process.platform !== 'win32';
+
 let testRoot: string;
 let vaultPath: string;
 
@@ -79,6 +85,7 @@ describe('vault local state I/O', () => {
     await atomicWriteVaultStateFile(vaultPath, 'state.json', '{"version":2}');
 
     expect(await readVaultStateFile(vaultPath, 'state.json')).toBe('{"version":2}');
+    if (!posixModes) return;
     const directoryStat = await fs.stat(path.join(vaultPath, '.o2n'));
     const fileStat = await fs.stat(path.join(vaultPath, '.o2n', 'state.json'));
     expect(directoryStat.mode & 0o777).toBe(0o700);
@@ -96,6 +103,7 @@ describe('vault local state I/O', () => {
       await fs.chmod(filePath, 0o644);
 
       await expect(readVaultStateFile(vaultPath, fileName)).resolves.toBe('legacy content');
+      if (!posixModes) return;
       expect((await fs.stat(stateDirectory)).mode & 0o777).toBe(0o700);
       expect((await fs.stat(filePath)).mode & 0o777).toBe(0o600);
     },
@@ -110,12 +118,14 @@ describe('vault local state I/O', () => {
 
       await atomicWriteVaultStateFile(vaultPath, fileName, 'new content');
 
+      expect(await readVaultStateFile(vaultPath, fileName)).toBe('new content');
+      if (!posixModes) return;
       expect((await fs.stat(stateDirectory)).mode & 0o777).toBe(0o700);
       expect((await fs.stat(path.join(stateDirectory, fileName))).mode & 0o777).toBe(0o600);
     },
   );
 
-  it.each([0o775, 0o777])(
+  it.skipIf(!posixModes).each([0o775, 0o777])(
     'group/other writableなlegacy .o2n (%o)を移行せず拒否する',
     async (legacyMode) => {
       const stateDirectory = path.join(vaultPath, '.o2n');
@@ -129,7 +139,7 @@ describe('vault local state I/O', () => {
     },
   );
 
-  it('legacy .o2n mode縮小直前のidentity raceを拒否する', async () => {
+  it.skipIf(!posixModes)('legacy .o2n mode縮小直前のidentity raceを拒否する', async () => {
     const stateDirectory = path.join(vaultPath, '.o2n');
     const movedDirectory = path.join(vaultPath, '.o2n-before-tighten');
     await fs.mkdir(stateDirectory, { mode: 0o755 });
@@ -206,7 +216,7 @@ describe('vault local state I/O', () => {
     },
   );
 
-  it('user-owned 0777 non-sticky ancestorを拒否する', async () => {
+  it.skipIf(!posixModes)('user-owned 0777 non-sticky ancestorを拒否する', async () => {
     const writableAncestor = path.join(testRoot, 'writable-ancestor');
     const planPath = path.join(writableAncestor, 'existing', 'plan.json');
     const untrustedVault = path.join(writableAncestor, 'vault');
@@ -224,7 +234,7 @@ describe('vault local state I/O', () => {
     ).rejects.toThrow();
   });
 
-  it('user-owned writable sticky ancestorをroot sticky例外として扱わない', async () => {
+  it.skipIf(!posixModes)('user-owned writable sticky ancestorをroot sticky例外として扱わない', async () => {
     const writableSticky = path.join(testRoot, 'user-sticky');
     await fs.mkdir(writableSticky, { mode: 0o700 });
     await fs.chmod(writableSticky, 0o1777);
@@ -353,7 +363,8 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(outputPath, 'utf-8')).toBe('{"version":1}');
   });
 
-  it('temp open後にparentが差し替えられたら秘密を書かず別inodeをcleanupしない', async () => {
+  // Windows では、開いているファイルのあるディレクトリを rename できないので、この差し替えは起こせない
+  it.skipIf(!posixModes)('temp open後にparentが差し替えられたら秘密を書かず別inodeをcleanupしない', async () => {
     const stateDirectory = path.join(vaultPath, '.o2n');
     const movedDirectory = path.join(vaultPath, '.o2n-moved');
     let attackerTemporary = '';
@@ -416,7 +427,7 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(hardlinkPath, 'utf-8')).toBe('');
   });
 
-  it('owner検証なしでも0644 tempを拒否して書き込まない', async () => {
+  it.skipIf(!posixModes)('owner検証なしでも0644 tempを拒否して書き込まない', async () => {
     let temporaryPath = '';
 
     await expect(
@@ -433,7 +444,7 @@ describe('vault local state I/O', () => {
     expect(await fs.readFile(temporaryPath, 'utf-8')).toBe('');
   });
 
-  it('owner検証なしでもrename後destinationが0644なら成功扱いしない', async () => {
+  it.skipIf(!posixModes)('owner検証なしでもrename後destinationが0644なら成功扱いしない', async () => {
     let destinationPath = '';
 
     await expect(
@@ -454,8 +465,9 @@ describe('vault local state I/O', () => {
     await atomicWriteVaultStateFile(vaultPath, 'report.md', 'safe report');
 
     const destinationPath = path.join(vaultPath, '.o2n', 'report.md');
-    expect((await fs.stat(destinationPath)).mode & 0o777).toBe(0o600);
     expect(await fs.readFile(destinationPath, 'utf-8')).toBe('safe report');
+    if (!posixModes) return;
+    expect((await fs.stat(destinationPath)).mode & 0o777).toBe(0o600);
   });
 });
 

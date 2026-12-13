@@ -683,6 +683,19 @@ async function verifyRenamedDestination(
   }
 }
 
+/**
+ * rename した結果を確実に残すため、親ディレクトリを fsync する。
+ *
+ * Windows対応: Windowsではディレクトリのhandleをfsyncできない（読み取り用に開いたhandleへの
+ * FlushFileBuffersはEPERMになり、ディレクトリを書き込み用に開くこともできない）。
+ * renameの永続化をディレクトリのfsyncで保証する仕組み自体がWindowsには無いので、win32では省く
+ * （一時ファイルの中身は、rename前にファイル自身のfsyncで書き出してある）。
+ */
+async function syncDirectory(directory: OpenDirectory): Promise<void> {
+  if (process.platform === 'win32') return;
+  await directory.handle.sync();
+}
+
 async function atomicWriteToDirectory(
   directory: OpenDirectory,
   fileName: string,
@@ -743,7 +756,7 @@ async function atomicWriteToDirectory(
   await fs.rename(temporary, destination);
   await options.testHooks?.afterRename?.(hookContext);
   await verifyRenamedDestination(directory, destination, temporaryIdentity, mode);
-  await directory.handle.sync();
+  await syncDirectory(directory);
 }
 
 export async function readVaultStateFile(
