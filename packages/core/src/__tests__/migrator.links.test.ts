@@ -18,13 +18,24 @@ afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
-/** POST /pages の直後に、markdown 内の `## 見出し` を heading_2 ブロックとして mock に登録する */
+/**
+ * POST /pages と本文の追記（insert_content）の直後に、markdown 内の `## 見出し` を heading_2 ブロックとして
+ * mock に登録する（見出し 1 で始まるノートは本文なしで作ってから insert_content で入れる、#349）
+ */
 function withHeadings(mock: ReturnType<typeof createMockServer>): typeof fetch {
   return (async (url: string | URL, init?: RequestInit) => {
     const res = await mock.fetchImpl(url, init);
-    if ((init?.method ?? 'GET') === 'POST' && new URL(String(url)).pathname === '/v1/pages') {
-      const { id } = (await res.clone().json()) as { id: string };
-      const md = String((JSON.parse(String(init!.body)) as { markdown?: string }).markdown ?? '');
+    const method = init?.method ?? 'GET';
+    const pathname = new URL(String(url)).pathname;
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { markdown?: string; type?: string; insert_content?: { content?: string } }) : {};
+    let target: { id: string; md: string } | undefined;
+    if (method === 'POST' && pathname === '/v1/pages') {
+      target = { id: ((await res.clone().json()) as { id: string }).id, md: String(body.markdown ?? '') };
+    } else if (method === 'PATCH' && /^\/v1\/pages\/[^/]+\/markdown$/.test(pathname) && body.type === 'insert_content') {
+      target = { id: pathname.split('/')[3] ?? '', md: String(body.insert_content?.content ?? '') };
+    }
+    if (target) {
+      const { id, md } = target;
       const headings = [...md.matchAll(/^## (.+)$/gm)].map((m, i) => ({
         id: `${id}-h-${i}`,
         type: 'heading_2',
@@ -42,7 +53,7 @@ async function linkUpdates(linkStyle?: 'mention' | 'link') {
   if (linkStyle) plan.linkStyle = linkStyle;
   const report = await runMigration({ vaultPath: tmpDir, plan, inventory, api, state, dryRun: false });
   const sourceId = state.getNote('Source.md')!.pageId!;
-  const patch = mock.calls.find((c) => c.method === 'PATCH' && c.path === `/pages/${sourceId}/markdown`);
+  const patch = mock.calls.find((c) => c.method === 'PATCH' && c.path === `/pages/${sourceId}/markdown` && (c.body as { type?: string }).type === 'update_content');
   const updates = (patch!.body as { update_content: { content_updates: Array<{ new_str: string }> } }).update_content.content_updates.map((u) => u.new_str);
   return { updates, state, report };
 }

@@ -341,4 +341,25 @@ v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）で�
 - 1 行の `<callout …>**T**<br>本文</callout>`、v1 の複数行形式の `<callout>`（子にコードブロック・入れ子の callout）、`<span color="yellow_bg">`、タブで字下げしたリストの入れ子、GFM の表は v1 と同じに読まれ、警告も出ない。コードブロック・表・見出し・callout・トグル・リスト・引用・数式ブロックは、直前の文との間に空行が無くても別のブロックになる。表の直後の空行の無い行は表の行になる（GFM・Obsidian と同じ）。
 - `<sup>` `<div>` は取り除かれ中身は残る、`<mark>` は黄色のハイライト、`<kbd>` はインラインコードになる（`html_tag_autofix`）。`<iframe>` や `<foo>` は文字のまま残る（`unsupported_tag`）。HTML コメント `<!-- -->` は文字として残る（o2n は変換時に消している）。4 スペースで字下げしたコードは段落になる。
 - `update_content` で一致しなかった `old_str` は `warnings` に `{"code":"no_match","message":"No matches found for …"}` として返る（#337 で報告に出している）。
-- 未確認: REST API での実移行（`markdown_version: "v2"` を付けた `POST /pages` と分割した本文の `insert_content`）、`GET .../markdown?markdown_version=v2` でアップロードした画像・ファイルがどう出るか（`verify --deep` の添付の数え方は `![…](`・`<image`・`<file` などを数える）。docs/e2e.md の手順で確かめる。
+- 2026-12-13 に REST API でテスト用 vault を実移行した（Notion-Version 2026-12-01、`markdown_version: "v2"`）。32 ノートすべて成功し、400 は 0 件、`verify --deep` も不一致 0 件。分割した本文の `insert_content`（100 ブロック超のノート）、添付の貼り付け、DB の行、callout・トグルも意図どおりだった。先頭の見出し 1 が消える問題だけが見つかった（§28）。
+
+## 28. POST /pages の markdown の先頭の見出し 1 は Notion に取り除かれる（本物の API で確認、2026-12-13、#349）
+
+**該当**: `packages/core/src/migrator.ts`（Pass1 のページ作成）、`packages/core/src/notion-blocks.ts` `startsWithHeading1`
+
+テスト用 vault を本物の API で移行したところ、本文が `# 見出し` で始まるノート（18 件）で、その見出しがページから消えていた。テスト用ページに同じ本文を書き分けて確かめた結果:
+
+| 書き方 | 見出し 1 |
+|---|---|
+| `POST /pages` の markdown の先頭が見出し 1（v2、Notion-Version 2026-12-01） | 消える |
+| 同上、v1（Notion-Version 2026-03-11、`markdown_version` なし） | 消える |
+| 同上、見出しの文言がタイトル（`properties.title`）と同じ | 消える |
+| 先頭が見出し 2 | 残る |
+| 見出し 1 が 2 つあり、先頭がその 1 つ目（1 回だけ試した） | 残る |
+| 先頭に `<p />` を置き、その後に見出し 1 | 残る（空の段落も残る） |
+| 本文なしで作ったページに `insert_content`（position: end）で入れる | 残る |
+| `replace_content` で先頭に見出し 1 | 残る |
+
+タイトルは送った `properties.title` のまま。ドキュメントには「`properties.title` を省くと最初の見出し 1 がタイトルになる」とだけあり、タイトルを渡したときの扱いは書かれていない。v1 でも同じなので、v2 への切り替え（#342）より前から起きていた。
+
+o2n は、本文の最初のブロックが見出し 1 のとき（`startsWithHeading1`）だけ `POST /pages` を本文なしで出し、本文の最初の塊も `insert_content`（position: end）で入れる。増える API 呼び出しは該当するページで 1 回。ページを作った後の追記で失敗したときは、これまでどおりページの ID を残し、次の実行で `replace_content` で書き直す（その経路では見出しは残る）。テストのモック（`helpers/mock-notion.ts`）も、先頭の見出し 1 がそれだけのときは取り除くようにして、実機に合わせた。

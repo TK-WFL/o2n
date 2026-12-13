@@ -68,9 +68,9 @@ describe('並列移行（#144）', () => {
     const { inventory, plan, api, state } = await setupMigration(tmpDir, fetchImpl);
     await runMigration({ vaultPath: tmpDir, plan, inventory, api, state, dryRun: false, concurrency: 4 });
 
-    const created = mock.calls
-      .filter((c) => c.method === 'POST' && c.path === '/pages')
-      .map((c) => /# (N\d\d)/.exec(String((c.body as { markdown?: string }).markdown))?.[1]);
+    const created = mock
+      .createdPages()
+      .map((p) => /# (N\d\d)/.exec(p.markdown)?.[1]);
     expect(created).toEqual([...Array(12).keys()].map((i) => `N${String(i).padStart(2, '0')}`));
     for (let i = 0; i < 12; i += 1) expect(state.getNote(`N${String(i).padStart(2, '0')}.md`)?.status).toBe('done');
     expect(mock.calls.filter((c) => c.method === 'POST' && c.path === '/file_uploads')).toHaveLength(1);

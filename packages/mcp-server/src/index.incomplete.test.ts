@@ -45,7 +45,8 @@ function fakeNotionFetch(failPatch: boolean): typeof fetch {
     const pathname = new URL(String(input)).pathname.replace('/v1', '');
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (pathname === '/users/me') return json({ id: 'bot-1', bot: { workspace_name: 'ws' } });
-    if (failPatch && init.method === 'PATCH') return json({ code: 'validation_error', message: 'boom' }, 400);
+    // リンクを書き換える PATCH（update_content）だけを失敗させる。本文の追記（insert_content）は通す
+    if (failPatch && init.method === 'PATCH' && String(init.body ?? '').includes('"update_content"')) return json({ code: 'validation_error', message: 'boom' }, 400);
     if (init.method === 'GET' && pathname.endsWith('/children')) return json({ results: [], has_more: false });
     const id = crypto.randomUUID();
     return json({ id, url: `https://www.notion.so/${id.replaceAll('-', '')}`, results: [] });

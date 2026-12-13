@@ -100,8 +100,10 @@ describe('migrateCommand の終了コード', () => {
   it('リンク解決に失敗したノートが残れば 未完了 として数え、resume を案内して終了コード 1', async () => {
     await fs.writeFile(path.join(vaultPath, 'Note.md'), '# Note\n\n[[Other]]\n');
     await fs.writeFile(path.join(vaultPath, 'Other.md'), '# Other\n');
-    // ページ作成は成功し、リンクを書き換える PATCH だけが失敗する Notion
-    const { planPath, logs, errors } = await setUpRealRun((_pathname, init) => (init.method === 'PATCH' ? notionError() : undefined));
+    // ページ作成と本文の追記は成功し、リンクを書き換える PATCH（update_content）だけが失敗する Notion
+    const { planPath, logs, errors } = await setUpRealRun((_pathname, init) =>
+      init.method === 'PATCH' && String(init.body ?? '').includes('"update_content"') ? notionError() : undefined,
+    );
 
     const exitCode = await migrateCommand(vaultPath, { plan: planPath, quiet: true });
 
