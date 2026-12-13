@@ -67,7 +67,8 @@ afterEach(async () => {
   await fs.rm(testRoot, { recursive: true, force: true });
 });
 
-describe('vault 由来の文字列を端末に出すときは制御文字を除く（#250）', () => {
+// Windows ではファイル名に制御文字を使えず、このテスト用の vault を作れない（文字を除く関数そのものは terminal.test.ts で確かめる）
+describe.skipIf(process.platform === 'win32')('vault 由来の文字列を端末に出すときは制御文字を除く（#250）', () => {
   it('scan --verbose: フォルダ名、frontmatter キー、スキップ、警告', async () => {
     await scanCommand(vaultPath, { verbose: true });
     const out = output();
