@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "parentPageId": "root-page",
+  "folders": [
+    {"folderPath":"","mode":"page_tree"},
+    {
+      "folderPath": "DatabaseFolder",
+      "mode": "database",
+      "suggestionReason": "直下3ノート中3以上が共通キー[title, status, priority, due]を保持"
+    },
+    {"folderPath":"Folder1","mode":"page_tree"},
+    {"folderPath":"Folder2","mode":"page_tree"},
+    {"folderPath":"Phase2","mode":"page_tree"},
+    {"folderPath":"Phase3","mode":"page_tree"},
+    {"folderPath":"Phase4","mode":"page_tree"},
+    {"folderPath":"Phase4/Deep","mode":"page_tree"},
+    {"folderPath":"Phase4/Deep/Inner","mode":"page_tree"},
+    {"folderPath":"Phase5","mode":"page_tree"},
+    {"folderPath":"Phase6","mode":"page_tree"},
+    {
+      "folderPath": "Phase6/Dataview",
+      "mode": "database",
+      "suggestionReason": "直下3ノート中3以上が共通キー[priority, owner, due, status]を保持"
+    },
+    {"folderPath":"日本語フォルダ","mode":"page_tree"}
+  ],
+  "frontmatterMappings": {
+    "DatabaseFolder": [
+      {"key":"title","notionPropertyType":"title"},
+      {"key":"status","notionPropertyType":"rich_text"},
+      {"key":"priority","notionPropertyType":"number"},
+      {"key":"due","notionPropertyType":"date"}
+    ],
+    "Phase6/Dataview": [
+      {"key":"priority","notionPropertyType":"number"},
+      {"key":"owner","notionPropertyType":"rich_text"},
+      {"key":"due","notionPropertyType":"date"},
+      {"key":"status","notionPropertyType":"rich_text"}
+    ]
+  },
+  "skipList": ["Canvas/diagram.canvas","Phase2/Tasks.base","Phase2/Lonely.excalidraw.md","Phase3/BadFrontmatter.md"]
+}

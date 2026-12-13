@@ -323,6 +323,7 @@ plugin-mcp/    # Claude plugin o2n-mcp (MCP server launch settings and user sett
 services/
   auth-proxy/    # OAuth code-exchange proxy for `o2n login` (Cloudflare Worker)
 fixtures/test-vault/  # test vault covering every supported syntax
+fixtures/golden/      # the requests, report and state recorded from migrating the test vault
 scripts/verify-release.mjs  # pre-publish npm package content/checksum verification
 docs/
   e2e.md         # manual end-to-end runbook
