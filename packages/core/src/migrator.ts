@@ -13,6 +13,7 @@ import {
   buildFrontmatterMetaCallout,
   splitMarkdownForPayload,
   shouldUseAsyncWrite,
+  startsWithHeading1,
   buildAttachmentBlock,
 } from './notion-blocks.js';
 import type { DeferredLink, MigrationPlan, NoteRecord, NoteStatus, ReportEntry, VaultInventory } from './types.js';
@@ -511,11 +512,15 @@ async function runPass1(
     const chunks = splitMarkdownForPayload(markdown, {
       onOversizedUnit: (message) => report.push({ category: 'warning', path: note.path, message }),
     });
+    // 先頭が見出し 1 だと POST /pages で消えるので、本文なしで作って全部 insert_content で入れる（#349）
+    const insertAll = startsWithHeading1(chunks[0]);
+    const createParams = insertAll ? { parent, properties } : { parent, markdown: chunks[0], properties };
+    const inserts = insertAll ? chunks : chunks.slice(1);
 
     try {
       if (dryRun) {
-        await api.createPageMarkdown({ parent, markdown: chunks[0], properties });
-        for (const chunk of chunks.slice(1)) {
+        await api.createPageMarkdown(createParams);
+        for (const chunk of inserts) {
           await api.updatePageMarkdown('dry-run', {
             type: 'insert_content',
             insert_content: { content: chunk, position: { type: 'end' } },
@@ -570,7 +575,7 @@ async function runPass1(
       await turns.wait(index);
       let page: { id: string; url: string };
       try {
-        page = await createPageOrRecover(api, { parent, markdown: chunks[0], properties });
+        page = await createPageOrRecover(api, createParams);
       } finally {
         turns.release(index);
       }
@@ -578,7 +583,7 @@ async function runPass1(
       // ケースがあったため、装飾は作成後に PATCH /pages/:id で別途適用する
       createdPage = page;
       await applyDecoration(page.id);
-      for (const chunk of chunks.slice(1)) {
+      for (const chunk of inserts) {
         await api.updatePageMarkdown(
           page.id,
           { type: 'insert_content', insert_content: { content: chunk, position: { type: 'end' } } },

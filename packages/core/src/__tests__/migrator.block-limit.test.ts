@@ -40,8 +40,9 @@ describe('Free プランのブロック上限で中断・再開（#70）', () =>
     expect(statuses.filter((s) => s === 'created')).toHaveLength(2);
     expect(statuses.filter((s) => s === undefined)).toHaveLength(2);
     expect(statuses).not.toContain('failed');
-    // 中断後は Pass2/3 のリクエストも送らない
-    expect(mock.calls.some((c) => c.method === 'PATCH' && /markdown$/.test(c.path))).toBe(false);
+    // 中断後は Pass2/3 のリクエストも送らない（本文の追記 insert_content は Pass1 のもの）
+    expect(mock.calls.some((c) => c.method === 'PATCH' && /markdown$/.test(c.path) && (c.body as { type?: string }).type !== 'insert_content')).toBe(false);
+    expect(mock.calls.some((c) => c.method === 'PATCH' && /^\/blocks\//.test(c.path))).toBe(false);
   });
 
   it('上限解除後に再実行（resume）すると、未着手だったノートだけを作成して完走する', async () => {

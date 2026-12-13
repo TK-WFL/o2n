@@ -65,7 +65,7 @@ describe('データベースモードでのインラインフィールド（#146
     const mock = createMockServer();
     const { inventory, api, state } = await setupMigration(dir, mock.fetchImpl);
     await runMigration({ vaultPath: dir, plan, inventory, api, state, dryRun: false });
-    const rowB = mock.calls.find((c) => c.method === 'POST' && c.path === '/pages' && String((c.body as { markdown?: string }).markdown).includes('# b'));
+    const rowB = mock.createdPageContaining('# b')?.call;
     expect((rowB!.body as { properties: Record<string, unknown> }).properties).toMatchObject({
       priority: { number: 2 },
       owner: { rich_text: [{ text: { content: 'Alice' } }] },

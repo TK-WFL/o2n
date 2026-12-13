@@ -28,8 +28,7 @@ describe('embedMode: inline の end-to-end（#80）', () => {
 
     const report = await runMigration({ vaultPath: tmpDir, plan, inventory, api, state, dryRun: false });
 
-    const hostCreate = mock.calls.find((c) => c.method === 'POST' && c.path === '/pages' && String((c.body as { markdown?: string })?.markdown).includes('# Host'));
-    const md = (hostCreate!.body as { markdown: string }).markdown;
+    const md = mock.createdPageContaining('# Host')!.markdown;
     expect(md).toContain('埋め込み:');
     expect(md).toContain('# Embedded');
     // Host の本文に Embedded 由来の添付プレースホルダーが含まれる
@@ -61,8 +60,7 @@ describe('embedMode: inline の end-to-end（#80）', () => {
 
     const report = await runMigration({ vaultPath: tmpDir, plan, inventory, api, state, dryRun: false });
 
-    const hostCreate = mock.calls.find((c) => c.method === 'POST' && c.path === '/pages' && String((c.body as { markdown?: string })?.markdown).includes('# Host'));
-    const md = (hostCreate!.body as { markdown: string }).markdown;
+    const md = mock.createdPageContaining('# Host')!.markdown;
     expect(md).not.toContain('# Embedded');
     expect(md.match(/⟦o2n-file-\d+⟧/g)).toBeNull();
     expect(report.some((e) => e.path === 'Host.md' && e.message.includes('リンクに降格'))).toBe(true);

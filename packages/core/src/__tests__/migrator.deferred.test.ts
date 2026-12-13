@@ -9,7 +9,8 @@ let tmpDir: string;
 beforeEach(async () => {
   tmpDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'o2n-deferred-')));
   await fs.writeFile(path.join(tmpDir, 'A.md'), '# A\n\nsee [[B]] here\n');
-  await fs.writeFile(path.join(tmpDir, 'B.md'), '# B\n\nbody\n');
+  // 先頭が見出し 1 のノートは本文なしでページを作る（#349）ので、POST /pages の本文で B を見分けられるようにする
+  await fs.writeFile(path.join(tmpDir, 'B.md'), 'B の本文\n');
   await fs.writeFile(path.join(tmpDir, 'C.md'), '# C\n\n[[Nowhere]]\n');
 });
 afterEach(async () => {
@@ -19,7 +20,7 @@ afterEach(async () => {
 describe('リンク先の作成失敗 → resume で成功したらリンクに書き換える（#139）', () => {
   it('1回目は [[B]] のまま保留し、2回目に B が作られたらブロック単位でリンクに置き換える', async () => {
     const mock = createMockServer();
-    mock.failPageCreateContaining('# B');
+    mock.failPageCreateContaining('B の本文');
     const first = await setupMigration(tmpDir, mock.fetchImpl);
     const report1 = await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
     const a = first.state.getNote('A.md')!;
@@ -51,7 +52,7 @@ describe('リンク先の作成失敗 → resume で成功したらリンクに�
 
   it('リンク先がまだ失敗中なら保留のまま残し、ブロックも取得しない', async () => {
     const mock = createMockServer();
-    mock.failPageCreateContaining('# B');
+    mock.failPageCreateContaining('B の本文');
     const first = await setupMigration(tmpDir, mock.fetchImpl);
     await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
     const aId = first.state.getNote('A.md')!.pageId!;
@@ -63,7 +64,7 @@ describe('リンク先の作成失敗 → resume で成功したらリンクに�
   });
   it('ブロックの更新に失敗しても移行は最後まで進み、リンクは保留のまま残る', async () => {
     const mock = createMockServer();
-    mock.failPageCreateContaining('# B');
+    mock.failPageCreateContaining('B の本文');
     const first = await setupMigration(tmpDir, mock.fetchImpl);
     await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
     const a = first.state.getNote('A.md')!;

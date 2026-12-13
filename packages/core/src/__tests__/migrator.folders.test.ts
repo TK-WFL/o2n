@@ -86,8 +86,7 @@ describe('フォルダの作成に失敗したとき', () => {
     const alpha = second.state.getFolder('Projects/Alpha')!;
     expect(projects.status).toBe('created');
     expect(alpha.status).toBe('created');
-    const created = mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages');
-    const noteA = created.find((c) => String((c.body as { markdown?: string }).markdown ?? '').includes('# a'));
+    const noteA = mock.createdPageContaining('# a')?.call;
     expect((noteA!.body as { parent: { page_id: string } }).parent.page_id).toBe(alpha.notionId);
     expect(second.state.getNote('Projects/Alpha/a.md')?.status).toBe('done');
     // ルート直下への作成は増えていない（Projects ページ自身を除く）

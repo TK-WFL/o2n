@@ -38,6 +38,7 @@ node packages/cli/dist/index.js migrate fixtures/test-vault --plan fixtures/test
 - [ ] `Note A.md` の各種wikilink（通常/エイリアス/見出し/ブロック参照/埋め込み）が期待どおり変換される
 - [ ] `Attachments/image.png`, `Attachments/document.pdf` がページ内の元の位置に表示される
 - [ ] `Callouts.md` の各calloutが期待するicon/colorで表示される
+- [ ] 本文が `# 見出し` で始まるノート（`Headings.md`・`Tasks.md` など）で、その見出しがページに残っている（docs/questions.md §28）
 - [ ] `DatabaseFolder/` がデータベースとして作成され、`status`/`priority`/`due` がプロパティになる
 - [ ] `日本語フォルダ/日本語ノート.md`, `絵文字🎉ノート.md` が正しく移行される
 - [ ] `Canvas/diagram.canvas` がスキップされ、レポートに記録される
@@ -75,7 +76,6 @@ node packages/cli/dist/index.js report fixtures/test-vault
 
 - マルチパートアップロード（20 MiB 超）の実機確認（`/complete` 呼び出しは #65 で実装済み）
 - 見出し h5/h6 が Notion 側でどう扱われるか（#73）
-- markdown v2（`markdown_version: "v2"`）での実移行と `verify --deep`（docs/questions.md §27）
 
 ### 7. MCPサーバーの動作確認
 

@@ -220,6 +220,18 @@ function splitUnitByLines(unit: string): string[] {
 }
 
 /**
+ * markdown の最初のブロックが見出し 1 か。Notion は POST /pages の markdown の先頭が見出し 1 だと、
+ * properties.title を渡していてもその見出しを取り除く（v1 でも v2 でも同じ。insert_content と
+ * replace_content では残る。docs/questions.md §28、#349）。そのときはページを本文なしで作り、
+ * 本文は insert_content で入れる
+ */
+export function startsWithHeading1(markdown: string | undefined): boolean {
+  if (!markdown) return false;
+  const first = markdown.split('\n').find((line) => line.trim() !== '');
+  return first !== undefined && /^ {0,3}#(?:[ \t]|$)/.test(first);
+}
+
+/**
  * allow_async=true を使うか。splitMarkdownForPayload のチャンクは常に MAX_PAYLOAD_BYTES 以下なので
  * 現状この関数が true を返すことはない（意図的）。非同期書き込みは完了を status_url で
  * ポーリングしてから次の insert_content を送る必要があり、その実装が無いまま有効化すると

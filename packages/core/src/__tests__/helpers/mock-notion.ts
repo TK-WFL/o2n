@@ -15,6 +15,11 @@ export function createMockServer() {
   const calls: CallRecord[] = [];
   let pageCounter = 0;
   const pageBlocks = new Map<string, MockBlock[]>();
+  /** ページの本文（markdown）。実機と同じく、POST /pages の先頭の見出し 1 は取り除く（#349） */
+  const pageMarkdown = new Map<string, string>();
+  /** POST /pages で作ったページ（作成順）と、o2n が送った本文（POST の markdown と末尾への insert_content をつないだもの） */
+  const createdPages: Array<{ id: string; call: CallRecord }> = [];
+  const sentMarkdown = new Map<string, string>();
   /** GET children を1ページあたり何件返すか（Notion実機は最大100。ページネーションのテスト用） */
   let childrenPageSize = 100;
   let failNextWith429 = false;
@@ -93,7 +98,11 @@ export function createMockServer() {
     if (method === 'POST' && p === '/pages') {
       pageCounter += 1;
       const id = `page-${pageCounter}`;
-      const markdown = (body as { markdown?: string })?.markdown ?? '';
+      const sent = (body as { markdown?: string })?.markdown ?? '';
+      createdPages.push({ id, call: calls[calls.length - 1]! });
+      sentMarkdown.set(id, sent);
+      const markdown = dropLeadingHeading1(sent);
+      pageMarkdown.set(id, markdown);
       const blocks = extractFileBlocks(markdown, id);
       pageBlocks.set(id, blocks);
       return jsonResponse({ id, url: `https://www.notion.so/${id}` });
@@ -102,6 +111,19 @@ export function createMockServer() {
     if (method === 'PATCH' && /\/pages\/.+\/markdown$/.test(p)) {
       if (failMarkdownPatchType && (body as { type?: string })?.type === failMarkdownPatchType) {
         return new Response(JSON.stringify({ code: 'validation_error', message: 'would delete child pages' }), { status: 400 });
+      }
+      // 末尾への追記は、本文とプレースホルダーのブロックを足す（先頭の見出し 1 も残る。実機と同じ）
+      const pageId = p.split('/')[2] ?? '';
+      const insert = (body as { type?: string; insert_content?: { content?: string; position?: { type?: string } } })?.insert_content;
+      if ((body as { type?: string })?.type === 'insert_content' && insert && (insert.position?.type ?? 'end') === 'end' && pageMarkdown.has(pageId)) {
+        const content = insert.content ?? '';
+        const sent = sentMarkdown.get(pageId) ?? '';
+        sentMarkdown.set(pageId, sent === '' ? content : `${sent}\n\n${content}`);
+        const before = pageMarkdown.get(pageId) ?? '';
+        pageMarkdown.set(pageId, before === '' ? content : `${before}\n\n${content}`);
+        const blocks = pageBlocks.get(pageId) ?? [];
+        blocks.push(...extractFileBlocks(content, pageId, blocks.length));
+        pageBlocks.set(pageId, blocks);
       }
       return jsonResponse({});
     }
@@ -192,6 +214,15 @@ export function createMockServer() {
       for (const b of blocks) if (b.children) pageBlocks.set(b.id, b.children);
     },
     getPageBlocks: (pageId: string) => pageBlocks.get(pageId) ?? [],
+    /** POST /pages と末尾への insert_content で入った本文 */
+    getPageMarkdown: (pageId: string) => pageMarkdown.get(pageId),
+    /** 作ったページを作成順に、o2n が送った本文と一緒に返す */
+    createdPages: () => createdPages.map(({ id, call }) => ({ id, call, markdown: sentMarkdown.get(id) ?? '' })),
+    /** o2n が送った本文に text を含む最初のページ */
+    createdPageContaining: (text: string) => {
+      const found = createdPages.find(({ id }) => (sentMarkdown.get(id) ?? '').includes(text));
+      return found ? { id: found.id, call: found.call, markdown: sentMarkdown.get(found.id) ?? '' } : undefined;
+    },
   };
 }
 
@@ -212,11 +243,11 @@ export function jsonResponse(data: unknown, status = 200): Response {
  * 箇条書き行（"- ..."）にある場合、Notionはparagraphではなくbulleted_list_item
  * としてブロック化する。テストでもこれを再現し、型を限定した検索の回帰を防ぐ。
  */
-export function extractFileBlocks(markdown: string, pageId: string) {
+export function extractFileBlocks(markdown: string, pageId: string, start = 0) {
   const blocks: MockBlock[] = [];
   const re = /⟦o2n-file-\d+⟧/g;
   const lines = markdown.split('\n');
-  let n = 0;
+  let n = start;
   for (const line of lines) {
     for (const m of line.matchAll(re)) {
       const isListItem = /^\s*-\s/.test(line);
@@ -237,12 +268,22 @@ export function withPageBlocksRewrite(
   mock: ReturnType<typeof createMockServer>,
   rewrite: (pageId: string, existing: MockBlock[]) => MockBlock[],
 ): typeof fetch {
+  // ページの本文は POST /pages か、見出し 1 で始まるノートでは直後の insert_content で入る（#349）。
+  // ブロックが最初に現れたときに 1 ページにつき 1 回だけ書き換える
+  const rewritten = new Set<string>();
   return (async (url: string | URL, init?: RequestInit) => {
     const res = await mock.fetchImpl(url, init);
-    if ((init?.method ?? 'GET') === 'POST' && new URL(String(url)).pathname === '/v1/pages') {
-      const { id } = (await res.clone().json()) as { id: string };
+    const method = init?.method ?? 'GET';
+    const pathname = new URL(String(url)).pathname;
+    let id: string | undefined;
+    if (method === 'POST' && pathname === '/v1/pages') id = ((await res.clone().json()) as { id: string }).id;
+    else if (method === 'PATCH' && /^\/v1\/pages\/[^/]+\/markdown$/.test(pathname)) id = pathname.split('/')[3];
+    if (id && !rewritten.has(id)) {
       const existing = mock.getPageBlocks(id);
-      if (existing.length > 0) mock.setPageBlocks(id, rewrite(id, existing));
+      if (existing.length > 0) {
+        rewritten.add(id);
+        mock.setPageBlocks(id, rewrite(id, existing));
+      }
     }
     return res;
   }) as typeof fetch;
@@ -261,4 +302,17 @@ export async function setupMigration(
   const api = new NotionApi(client);
   const state = await StateStore.load(tmpDir, 'root-page');
   return { inventory, plan, api, state };
+}
+
+/**
+ * 実機（2026-12-13 に本物の API で確認、docs/questions.md §28）: POST /pages の markdown の先頭のブロックが
+ * 見出し 1 で、見出し 1 がそれだけのとき、Notion はその見出しを取り除く（properties.title を渡していても）
+ */
+export function dropLeadingHeading1(markdown: string): string {
+  const lines = markdown.split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '');
+  if (first === -1 || !/^ {0,3}#(?:[ \t]|$)/.test(lines[first]!)) return markdown;
+  const headings1 = lines.filter((line) => /^ {0,3}#(?:[ \t]|$)/.test(line)).length;
+  if (headings1 !== 1) return markdown;
+  return lines.slice(first + 1).join('\n').replace(/^\n+/, '');
 }

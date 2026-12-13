@@ -106,10 +106,11 @@ describe('POST /pages が 503 でも作成済みなら、そのページを使�
   it('committed_resource_id のページを作成済みとして扱い、POST /pages を送り直さない', async () => {
     const mock = createMockServer();
     let created = 0;
-    // ノートのページ作成（markdown 付きの POST /pages）だけ、作成はするが応答は 503 にする
+    // ノート A のページ作成（タイトルが A の POST /pages）だけ、作成はするが応答は 503 にする。
+    // A は見出し 1 で始まるので、本文なしで作ってから insert_content で入れる（#349）
     const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
       const res = await mock.fetchImpl(url, init);
-      const isNoteCreate = (init?.method ?? 'GET') === 'POST' && new URL(String(url)).pathname === '/v1/pages' && String(init?.body ?? '').includes('"markdown"');
+      const isNoteCreate = (init?.method ?? 'GET') === 'POST' && new URL(String(url)).pathname === '/v1/pages' && String(init?.body ?? '').includes('"title":[{"text":{"content":"A"}}]');
       if (!isNoteCreate) return res;
       created += 1;
       const page = (await res.json()) as { id: string };

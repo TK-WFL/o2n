@@ -22,6 +22,7 @@ describe('ノート編集後の resume（#105）', () => {
     await runMigration({ vaultPath: tmpDir, plan: first.plan, inventory: first.inventory, api: first.api, state: first.state, dryRun: false });
     const pageId = first.state.getNote('A.md')!.pageId!;
     const createsBefore = mock.calls.filter((c) => c.method === 'POST' && c.path === '/pages').length;
+    const callsBefore = mock.calls.length;
 
     await fs.writeFile(path.join(tmpDir, 'A.md'), '# A\n\nv2 ![[pic.png]]\n');
     await fs.writeFile(path.join(tmpDir, 'pic.png'), Buffer.from([1]));
@@ -35,7 +36,7 @@ describe('ノート編集後の resume（#105）', () => {
     expect(second.state.getNote('A.md')).toMatchObject({ status: 'done', pageId });
     expect(report.some((e) => e.message.includes('本文を置き換えました'))).toBe(true);
     // 変更のない B は触らない
-    expect(mock.calls.some((c) => c.path.includes(first.state.getNote('B.md')!.pageId!) && c.method === 'PATCH')).toBe(false);
+    expect(mock.calls.slice(callsBefore).some((c) => c.path.includes(first.state.getNote('B.md')!.pageId!) && c.method === 'PATCH')).toBe(false);
   });
 
   it('replace_content が失敗（子ページを含む等）した場合は警告して前回の state を据え置く', async () => {
