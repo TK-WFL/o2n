@@ -1,0 +1,88 @@
+[
+  {"category":"skipped","path":"Canvas/diagram.canvas","message":"非対応ファイル形式 (.canvas) はv1では変換されません"},
+  {
+    "category": "skipped",
+    "path": "Phase2/Tasks.base",
+    "message": "Obsidian Bases (.base) は変換されません（ビューの定義ファイルで、Notionのデータベースビューへの対応付けは非対象）"
+  },
+  {
+    "category": "skipped",
+    "path": "Phase2/Lonely.excalidraw.md",
+    "message": "Excalidraw の図面ノートは変換されません（同名の .png/.svg 書き出しが見つからないため。Obsidian で「Export as PNG/SVG」して再実行すると画像として移行できます）"
+  },
+  {
+    "category": "skipped",
+    "path": "Phase3/BadFrontmatter.md",
+    "message": "frontmatter が YAML 以外の形式（js/json/toml 等）のため安全上スキップしました。YAML に直すと移行できます"
+  },
+  {
+    "category": "downgraded",
+    "path": "Callouts.md",
+    "message": "未知のcallout種別 \"unknowntype\" をデフォルト表示(ℹ️/gray)に変換しました"
+  },
+  {"category":"downgraded","path":"Note A.md","message":"Obsidianコメントを1件削除しました"},
+  {"category":"downgraded","path":"Note A.md","message":"ブロック参照 \"[[Note B#^blockid1]]\" はページ先頭リンクに降格しました"},
+  {"category":"downgraded","path":"Note A.md","message":"ノート埋め込み \"![[Note B]]\" をリンクに降格しました"},
+  {"category":"downgraded","path":"Note A.md","message":"dataviewコードブロックはそのまま保持しました（実行結果は再現されません）"},
+  {"category":"downgraded","path":"Note A.md","message":"脚注 [^1] を文中展開に降格しました"},
+  {"category":"unresolved_link","path":"Phase2/AliasLinker.md","message":"リンク先 \"No Such Note\" が見つかりませんでした"},
+  {
+    "category": "downgraded",
+    "path": "Phase2/Drawing.excalidraw.md",
+    "message": "Excalidraw の図面は編集不可の画像（Phase2/Drawing.excalidraw.png）として移行しました"
+  },
+  {"category":"downgraded","path":"Phase2/EmbedHost.md","message":"ノート埋め込み \"![[EmbedTarget]]\" をリンクに降格しました"},
+  {
+    "category": "downgraded",
+    "path": "Phase2/EmbedHost.md",
+    "message": "ノート埋め込み \"![[EmbedTarget#S2]]\" をリンクに降格しました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase2/EmbedHost.md",
+    "message": "ノート埋め込み \"![[EmbedTarget#^blk]]\" をリンクに降格しました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase2/Headings.md",
+    "message": "見出しレベル5〜6（#####/######）2箇所は Notion の上限である見出し4に降格しました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase2/Tasks.md",
+    "message": "タスクの拡張状態（[/] [-] 等）4箇所は Notion で認識されないため未完了 [ ] に正規化し、元の記号を本文先頭に残しました"
+  },
+  {"category":"downgraded","path":"Phase3/CalloutCode.md","message":"Obsidianコメントを1件削除しました"},
+  {"category":"downgraded","path":"Phase4/Edge.md","message":"HTMLコメントを1件削除しました"},
+  {"category":"downgraded","path":"Phase4/Edge.md","message":"インライン脚注を文中展開に降格しました"},
+  {
+    "category": "downgraded",
+    "path": "Note A.md",
+    "message": "見出し \"見出し1\" がリンク先 \"Folder1/Note B.md\" に見つからないため、ページ先頭へのリンクにしました"
+  },
+  {
+    "category": "unresolved_link",
+    "path": "Phase2/AliasLinker.md",
+    "message": "リンク \"[[No Such Note]]\" は解決できず元表記に戻しました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase3/Embeds2.md",
+    "message": "見出し \"h2\" がリンク先 \"Phase2/Headings.md\" に見つからないため、ページ先頭へのリンクにしました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase4/Edge.md",
+    "message": "見出し \"取りこぼしていた記法\" がリンク先 \"Phase4/Edge.md\" に見つからないため、ページ先頭へのリンクにしました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase5/Links.md",
+    "message": "見出し \"h3\" がリンク先 \"Phase2/Headings.md\" に見つからないため、ページ先頭へのリンクにしました"
+  },
+  {
+    "category": "downgraded",
+    "path": "Phase5/Links.md",
+    "message": "見出し \"Markdown 形式だけの添付\" がリンク先 \"Phase5/Links.md\" に見つからないため、ページ先頭へのリンクにしました"
+  }
+]

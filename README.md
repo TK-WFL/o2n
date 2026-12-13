@@ -324,6 +324,7 @@ plugin-mcp/    # Claude のプラグイン o2n-mcp（MCP サーバーの起動�
 services/
   auth-proxy/    # `o2n login` 用の OAuth コード交換代理（Cloudflare Worker）
 fixtures/test-vault/  # 全構文網羅のテスト用 vault
+fixtures/golden/      # テスト用 vault を移行したときのリクエスト・レポート・state を固定したもの
 scripts/verify-release.mjs  # npm 公開前の内容・チェックサム検証
 docs/
   e2e.md         # 手動 E2E 手順書
