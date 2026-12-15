@@ -180,7 +180,15 @@ claude --plugin-dir ./o2n/plugin       # o2n-mcp は ./o2n/plugin-mcp
 
 #### o2n（MCP なし）
 
-トークンは Claude に渡しません。先に自分のターミナルで `npx @tk_wfl/o2n-cli login --token` を実行して保存しておきます。そのあと「/Users/me/Notes の vault をこの Notion ページに移行して」と頼むと、Claude が走査、計画、dry run、本実行、検証の順にコマンドを実行します。本実行は、dry run の結果を見てあなたが了承してから始まります。Cowork ではコマンドが隔離された環境で動き、ホームフォルダに保存したトークンが見えないので、o2n-mcp を使ってください。何を実行し、読み、書き、送るかは [plugin/README.md](plugin/README.md) にまとめています。
+このプラグインは o2n を自分では入れず、あなたが入れた `o2n` コマンドを使います。先に自分のターミナルで、o2n を入れてトークンを保存しておきます。トークンは Claude に渡しません。
+
+```bash
+npm install -g @tk_wfl/o2n-cli   # o2n コマンドを入れる。更新も同じコマンド
+o2n --version                    # 入ったことを確かめる
+o2n login --token                # Notion のトークンを保存する
+```
+
+そのあと「/Users/me/Notes の vault をこの Notion ページに移行して」と頼むと、Claude が走査、計画、dry run、本実行、検証の順にコマンドを実行します。本実行は、dry run の結果を見てあなたが了承してから始まります。o2n が入っていないときや、プラグインが求めるバージョンより古いときは、Claude が入れ方や更新を案内します。Cowork ではコマンドが隔離された環境で動き、ホームフォルダに保存したトークンが見えないので、o2n-mcp を使ってください。何を実行し、読み、書き、送るかは [plugin/README.md](plugin/README.md) にまとめています。
 
 #### o2n-mcp（MCP 付きの完全版）
 
