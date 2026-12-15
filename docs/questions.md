@@ -363,3 +363,12 @@ v2 の解釈は、Notion MCP（同じ Notion-flavored Markdown を使う）で�
 タイトルは送った `properties.title` のまま。ドキュメントには「`properties.title` を省くと最初の見出し 1 がタイトルになる」とだけあり、タイトルを渡したときの扱いは書かれていない。v1 でも同じなので、v2 への切り替え（#342）より前から起きていた。
 
 o2n は、本文の最初のブロックが見出し 1 のとき（`startsWithHeading1`）だけ `POST /pages` を本文なしで出し、本文の最初の塊も `insert_content`（position: end）で入れる。増える API 呼び出しは該当するページで 1 回。ページを作った後の追記で失敗したときは、これまでどおりページの ID を残し、次の実行で `replace_content` で書き直す（その経路では見出しは残る）。テストのモック（`helpers/mock-notion.ts`）も、先頭の見出し 1 がそれだけのときは取り除くようにして、実機に合わせた。
+
+## 29. 申請するプラグイン（plugin/）の文には npx を書かず、利用者が入れた o2n コマンドを使う（#359、2026-12-15）
+
+0.8.1（e25213a）は、スキルが `npx -y @tk_wfl/o2n-cli@0.8.1 …` を Claude に実行させる書き方のままディレクトリの審査を通った。ところが、バージョンの数字と Node の要件の書き方を変えただけの 0.8.2（d0e3bd1）は、Blocking「Runs an npx or uvx package」で拒否された（指摘にファイル名は出ない）。説明は「実行時にパッケージを取得して動かすため、それが入れるものをすべては確かめられない」。#26 の「SKILL.md が実行を指示するだけのものは対象外」という読みは、今の審査には当てはまらない。同じ判定は他のプラグインでも SKILL.md の npx で出ていて、npx を外して対応している。
+
+- `plugin/` のスキルは、利用者が自分のターミナルで入れた `o2n` を使う。最初に `o2n --version` を実行し、無ければリポジトリの README の入れ方を案内して待ち、スキルに書いたバージョンより古ければ更新を頼む。Claude 自身はパッケージを入れない。
+- `plugin/` の文（README・スキル・plugin.json）に、パッケージを取得して実行するコマンド（`npx`・`uvx`・`npm install`・`pip install`・`curl … | sh` など）を書かないことをテストで確かめる。入れ方（`npm install -g @tk_wfl/o2n-cli`）はリポジトリの README だけに書く。
+- バージョンの固定は、npx のピン留めから「written for o2n <version>」の記述に変わった。バージョン更新 PR で上げ忘れるとテストが落ちる。リリース前の確認（`scripts/smoke-plugin-cli.mjs`）は、そのバージョンを npm から起動できることを確かめる。
+- `plugin-mcp/`（o2n-mcp）は、ディレクトリに出していないので `.mcp.json` の npx のままにする。
