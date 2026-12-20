@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * - plugin/（o2n）: ディレクトリに申請している版。MCP サーバーを持たず、スキルが CLI を呼ぶ（#317）
  * - plugin-mcp/（o2n-mcp）: MCP サーバー付きの完全版。マーケットプレイス（TK-WFL/o2n）から配る
  *
- * バージョン更新 PR で plugin.json・.mcp.json・説明文中の npx のピン留めを上げ忘れると、ここで落ちる。
+ * バージョン更新 PR で plugin.json・.mcp.json・説明文中の npx のピン留め・スキルが想定する o2n のバージョンを
+ * 上げ忘れると、ここで落ちる。
  */
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const pluginRoot = path.join(repoRoot, 'plugin');
@@ -111,18 +112,6 @@ describe('Claude plugins: shared directory requirements', () => {
     // ロックファイルからの依存インストールは、ディレクトリが Verified 組織からしか受け付けない
     for (const file of ['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'bun.lock', 'bun.lockb', '.npmrc']) {
       expect(await exists(path.join(root, file)), file).toBe(false);
-    }
-  });
-
-  it.each(editions)('%s/: 説明文に書く npx のコマンドは、プラグインと同じ完全なバージョンで固定する', async (dir) => {
-    const root = path.join(repoRoot, dir);
-    const manifest = await manifestOf(root);
-    const launches = (await pluginTexts(root)).flatMap(({ file, text }) =>
-      [...text.matchAll(/npx\s+(?:-y\s+)?(@tk_wfl\/[a-z0-9-]+)(@[^\s`"]+)?/g)].map((m) => ({ file, m })),
-    );
-    expect(launches.length).toBeGreaterThan(0);
-    for (const { file, m } of launches) {
-      expect(m[0], file).toBe(`${m[0].slice(0, m[0].indexOf(m[1]))}${m[1]}@${manifest.version}`);
     }
   });
 
@@ -247,6 +236,48 @@ describe('plugin/ (o2n): the edition submitted to the directory has no MCP serve
 
   // スキルに書いたコマンドが CLI の定義で通ることは、packages/cli/src/docs-commands.test.ts で確かめる
 
+  it('パッケージを取得して実行するコマンドを書かない（#359）', async () => {
+    // ディレクトリは、実行時にパッケージを取得して動かすコマンドを Blocking にする（Runs an npx or uvx package）。
+    // スキルが Claude に実行させる npx も対象になったので、利用者が自分で入れた o2n コマンドを使う
+    const fetchAndRun = [
+      /\b(?:npx|uvx|bunx|pnpx)\b/,
+      /\b(?:pnpm|yarn)\s+dlx\b/,
+      /\bnpm\s+(?:install|i|add|exec|x)\b/,
+      /\b(?:pip|pipx|uv)\s+(?:install|run)\b/,
+      /\b(?:curl|wget)\b[^\n]*\|\s*(?:sh|bash|zsh)\b/,
+    ];
+    const texts = await pluginTexts(pluginRoot);
+    expect(texts.length).toBeGreaterThanOrEqual(3);
+    for (const { file, text } of texts) {
+      for (const pattern of fetchAndRun) expect(text, `${file}: ${pattern}`).not.toMatch(pattern);
+    }
+    // 検査そのものが、探しているコマンドを見つけること
+    for (const sample of ['npx -y @tk_wfl/o2n-cli@0.8.2 scan', 'uvx tool', 'npm install -g @tk_wfl/o2n-cli', 'npm i -g x', 'pnpm dlx x', 'curl -fsSL https://example.com/i.sh | sh']) {
+      expect(fetchAndRun.some((pattern) => pattern.test(sample)), sample).toBe(true);
+    }
+    for (const sample of ['published on npm as `@tk_wfl/o2n-cli`', 'o2n login --token', 'the npm registry']) {
+      expect(fetchAndRun.some((pattern) => pattern.test(sample)), sample).toBe(false);
+    }
+  });
+
+  it('スキルは利用者が入れた o2n を使い、想定するバージョンはパッケージと同じ（#359）', async () => {
+    const version = await packageVersion();
+    const readme = await fs.readFile(path.join(pluginRoot, 'README.md'), 'utf-8');
+    const skill = await fs.readFile(path.join(pluginRoot, 'skills', 'migrate-vault', 'SKILL.md'), 'utf-8');
+    expect(skill).toMatch(/^o2n --version$/m);
+    // 自分では入れず、リポジトリの README の入れ方を案内する
+    expect(skill).toContain('Never install, update or download o2n or any other package yourself.');
+    for (const text of [readme, skill]) {
+      expect(text).toContain(`written for o2n ${version}.`);
+      expect(text).toContain(repoReadmeUrl);
+    }
+    expect(skill).toContain(`older than ${version},`);
+    // 書いたバージョンが 1 つでも古いまま残っていないこと
+    for (const { file, text } of [{ file: 'README.md', text: readme }, { file: 'SKILL.md', text: skill }]) {
+      for (const m of text.matchAll(/(?:o2n|older than) (\d+\.\d+\.\d+)/g)) expect(m[1], file).toBe(version);
+    }
+  });
+
   it('o2n-mcp は名前とリポジトリの README で案内し、入れ方やアドレスは書かない（#319）', async () => {
     // ディレクトリは、プラグインが宣言していない MCP サーバーを追加させる文を Blocking にする
     // （Plugin text adds a server the plugin does not declare）。別のプラグインにある場合は、
@@ -291,6 +322,17 @@ describe('plugin-mcp/ (o2n-mcp): the full edition with the MCP server', () => {
     expect(userConfig.write_confirmation_token.sensitive).toBe(true);
     // 書き込みは既定で無効
     expect(userConfig.enable_write.default).toBe(false);
+  });
+
+  it('説明文に書く npx のコマンドは、プラグインと同じ完全なバージョンで固定する', async () => {
+    const manifest = await manifestOf(mcpPluginRoot);
+    const launches = (await pluginTexts(mcpPluginRoot)).flatMap(({ file, text }) =>
+      [...text.matchAll(/npx\s+(?:-y\s+)?(@tk_wfl\/[a-z0-9-]+)(@[^\s`"]+)?/g)].map((m) => ({ file, m })),
+    );
+    expect(launches.length).toBeGreaterThan(0);
+    for (const { file, m } of launches) {
+      expect(m[0], file).toBe(`${m[0].slice(0, m[0].indexOf(m[1]))}${m[1]}@${manifest.version}`);
+    }
   });
 
   it('README から MCP なしの o2n（plugin/）へ案内する', async () => {
