@@ -179,7 +179,15 @@ claude --plugin-dir ./o2n/plugin       # ./o2n/plugin-mcp for o2n-mcp
 
 #### o2n (no MCP server)
 
-Claude never gets your token. Save it first in a terminal of your own with `npx @tk_wfl/o2n-cli login --token`. Then ask "Migrate the vault at /Users/me/Notes to this Notion page", and Claude runs the scan, plan, dry run, real run and verification commands in order. The real run starts only after you have seen the dry run and said yes. In Cowork, commands run in an isolated sandbox that can't see the token saved in your home folder, so use o2n-mcp there. [plugin/README.md](plugin/README.md) lists what the plugin runs, reads, writes and sends.
+This plugin doesn't install o2n itself. It uses the `o2n` command you installed. First, in a terminal of your own, install o2n and save your token. Claude never gets your token.
+
+```bash
+npm install -g @tk_wfl/o2n-cli   # install the o2n command; the same command updates it
+o2n --version                    # check that it is installed
+o2n login --token                # save your Notion token
+```
+
+Then ask "Migrate the vault at /Users/me/Notes to this Notion page", and Claude runs the scan, plan, dry run, real run and verification commands in order. The real run starts only after you have seen the dry run and said yes. If o2n is missing or older than the plugin needs, Claude tells you how to install or update it. In Cowork, commands run in an isolated sandbox that can't see the token saved in your home folder, so use o2n-mcp there. [plugin/README.md](plugin/README.md) lists what the plugin runs, reads, writes and sends.
 
 #### o2n-mcp (full edition with the MCP server)
 
