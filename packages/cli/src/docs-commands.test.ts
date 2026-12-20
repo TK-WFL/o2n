@@ -24,7 +24,8 @@ interface Written {
   /** `npx @tk_wfl/o2n-cli` や `o2n` のあとに続く部分 */
   args: string[];
   /**
-   * true: `npx @tk_wfl/o2n-cli …` と書いた、そのまま実行する形。引数も足りている必要がある。
+   * true: `npx @tk_wfl/o2n-cli …` や、コードブロックの行頭の `o2n …` と書いた、そのまま実行する形。
+   * 引数も足りている必要がある。
    * false: 文中の `o2n login --token` や、コマンド一覧の表のように、引数を省いてよい書き方
    */
   complete: boolean;
@@ -62,7 +63,8 @@ const lineOf = (text: string, index: number) => text.slice(0, index).split('\n')
 const topLevelCommands = new Set(createProgram('0.0.0').commands.map((command) => command.name()));
 
 /**
- * `npx @tk_wfl/o2n-cli …` と、文中の `o2n …`、`o2n` を省いて書いた `verify --deep` のような一部。
+ * `npx @tk_wfl/o2n-cli …` と、コードブロックの行頭の `o2n …`（MCP なしのプラグインのスキルは、利用者が入れた
+ * o2n をこの形で呼ぶ、#359）と、文中の `o2n …`、`o2n` を省いて書いた `verify --deep` のような一部。
  * `o2n` を省いた書き方は、コマンド名で始まり、あとに何か続くものだけを拾う（`report` や `plan.json` は拾わない）
  */
 function writtenCommands(file: string, text: string): Written[] {
@@ -70,6 +72,13 @@ function writtenCommands(file: string, text: string): Written[] {
   for (const m of text.matchAll(/npx[ \t]+(?:-y[ \t]+)?@tk_wfl\/o2n-cli(?:@[^\s`]+)?[ \t]+([^\n`]+)/g)) {
     const args = tokenize(m[1]!);
     if (!isGeneric(args)) found.push({ file, line: lineOf(text, m.index), args, complete: true });
+  }
+  for (const block of text.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)) {
+    const start = block.index + block[0].indexOf('\n') + 1;
+    for (const m of block[1]!.matchAll(/^o2n[ \t]+([^\n]+)$/gm)) {
+      const args = tokenize(m[1]!);
+      if (!isGeneric(args)) found.push({ file, line: lineOf(text, start + m.index), args, complete: true });
+    }
   }
   for (const m of text.matchAll(/`([^`\n]+)`/g)) {
     const words = tokenize(m[1]!);
@@ -130,6 +139,8 @@ async function problem(args: string[]): Promise<string | null> {
 
 async function check(written: Written): Promise<string | null> {
   const code = await problem(written.args);
+  // `o2n --version` は、バージョンを出して終わる
+  if (code === 'commander.version') return null;
   // 引数を省いてよい書き方では、引数が足りないことだけは問わない（無いコマンドや無いオプションは先に見つかる）
   if (!written.complete && code === 'commander.missingArgument') return null;
   return code;

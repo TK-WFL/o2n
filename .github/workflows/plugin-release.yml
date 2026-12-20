@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - name: Start the CLI pinned in the plugin's skill
+      - name: Start the CLI version the plugin's skill expects
         run: node scripts/smoke-plugin-cli.mjs
       - name: Start the MCP server of plugin-mcp
         run: node scripts/smoke-plugin-server.mjs
