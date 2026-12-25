@@ -41,7 +41,7 @@
     "commander": "^15.1.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"
