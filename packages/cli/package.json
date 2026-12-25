@@ -36,12 +36,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@inquirer/prompts": "^9.0.0",
+    "@inquirer/prompts": "^10.0.2",
     "@tk_wfl/o2n-core": "^0.8.2",
     "commander": "^15.1.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26"
