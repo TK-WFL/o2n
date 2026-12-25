@@ -299,6 +299,7 @@ If 60%+ of a folder's direct notes share 3 or more frontmatter keys, o2n **sugge
 ## 🛡 Security
 
 - The token lives only in the `NOTION_TOKEN` env var or `~/.o2n/credentials.json` (mode 600, created by `o2n login --token`). The MCP allowed vaults and confirmation phrase in `~/.o2n/mcp-settings.json` get the same protection
+- On Windows o2n does not check file modes or owners (Windows has no equivalent). The saved files are protected by the access rights Windows gives your user folder by default. The other checks, such as refusing symlinks, still run on Windows
 - The vault itself is **always read-only**; o2n writes only inside `.o2n/`
 - Only YAML frontmatter is parsed; `---js` / `---json` etc. skip just that note, safely
 - Symlinks inside the vault are never followed. `.o2n/` and `~/.o2n/` are read and written with symlink / hardlink / TOCTOU protections
