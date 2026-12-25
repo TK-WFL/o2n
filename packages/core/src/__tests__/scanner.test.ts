@@ -9,6 +9,13 @@ import { buildAliasIndex, buildNameIndex, exceedsNodeBudget, resolveByFilename, 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT = path.resolve(__dirname, '../../../../fixtures/test-vault');
 
+/**
+ * 細工したノートの scan が終わるまでの上限。守りが外れると数十秒以上かかる（または終わらない）ので、
+ * 上限は余裕を持たせてよい。Windows の CI はファイルの読み書きがときどき数秒止まるため長めにする
+ * （3 秒の上限で、守りが効いているのに 3.5 秒かかって落ちたことがある）
+ */
+const SCAN_BUDGET_MS = process.platform === 'win32' ? 15_000 : 3_000;
+
 describe('scanVault (fixtures/test-vault)', () => {
   it('.obsidian/ と .trash/ を除外する', async () => {
     const inv = await scanVault(VAULT);
@@ -158,7 +165,7 @@ describe('wikilink抽出のReDoS耐性（セキュリティ回帰テスト）', 
     try {
       const started = Date.now();
       await scanVault(dir);
-      expect(Date.now() - started).toBeLessThan(3_000);
+      expect(Date.now() - started).toBeLessThan(SCAN_BUDGET_MS);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -181,7 +188,7 @@ describe('細工したノートへの耐性（#249）', () => {
     await fs.writeFile(path.join(dir, 'link.md'), '[a]('.repeat(50_000));
     const started = Date.now();
     const inv = await scanVault(dir);
-    expect(Date.now() - started).toBeLessThan(3_000);
+    expect(Date.now() - started).toBeLessThan(SCAN_BUDGET_MS);
     expect(inv.notes).toHaveLength(3);
   });
 
@@ -191,7 +198,7 @@ describe('細工したノートへの耐性（#249）', () => {
     await fs.writeFile(path.join(dir, 'Bomb.md'), `---\n${yaml}---\n# Bomb\n`);
     const started = Date.now();
     const inv = await scanVault(dir);
-    expect(Date.now() - started).toBeLessThan(3_000);
+    expect(Date.now() - started).toBeLessThan(SCAN_BUDGET_MS);
     expect(inv.notes.map((n) => n.path)).toEqual(['Normal.md']);
     expect(inv.skipped).toEqual([{ path: 'Bomb.md', reason: expect.stringContaining('要素数が上限') }]);
   });
