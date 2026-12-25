@@ -54,6 +54,9 @@ User-home files:
 - `~/.o2n` has mode `0700`, must be owned by the current user, and cannot be group/other writable.
   Both secret files must be current-user-owned regular files with one hard link and no group/other
   permissions. Platforms that cannot expose an equivalent current-user ownership check fail closed.
+  Windows is the exception: Node reports neither a usable owner nor per-user mode bits there, so
+  the mode and owner comparisons are skipped and these files rely on the default access rights of
+  the user profile folder. Symlink, hard-link, and ancestry checks still apply on Windows.
 - Legacy current-user-owned `.o2n` directories with no group/other write bits (for example `0755`
   or `0750`) are tightened in place to `0700` after identity checks. Writable, differently owned,
   or replaced directories are rejected rather than migrated.
@@ -84,7 +87,8 @@ old state before resuming a migration created by an older unsafe version.
   Validation failures do not unlink by pathname, avoiding removal of an attacker-replaced inode;
   an untrusted or incomplete temporary file may remain for manual cleanup.
 - Ancestry trust is revalidated before file opens and before/after atomic replacement. Platforms
-  without an effective/current UID API fail closed for these security-sensitive operations.
+  without an effective/current UID API fail closed for these security-sensitive operations
+  (except Windows, as described under User-home files).
 - Legacy vault-local `plan.json`, `state.json`, and `report.md` files may be tightened from `0644`
   to `0600` only when current-user-owned, single-linked, and not group/other writable. This migration
   cannot undo any exposure that occurred before tightening and does not apply to home secrets,

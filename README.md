@@ -300,6 +300,7 @@ Notion 側の仕様で、次の 2 点は Obsidian と見え方が変わります
 ## 🛡 セキュリティ
 
 - トークンは環境変数 `NOTION_TOKEN` か `~/.o2n/credentials.json`（パーミッション 600、`o2n login --token` で作成）にのみ保存。MCP の許可 vault・確認フレーズの保存先 `~/.o2n/mcp-settings.json` も同じ保護
+- Windows ではファイルのパーミッションと所有者を確かめません（Windows にはこの仕組みが無いため）。保存したファイルは、Windows がユーザーフォルダーに既定で付けるアクセス権で守られます。シンボリックリンクを拒否する検査などは Windows でも行います
 - vault 本体は **常に読み取り専用**。書き込むのは `.o2n/` ディレクトリのみ
 - frontmatter は YAML のみ受け付け、`---js` / `---json` などはそのノートだけを安全にスキップ
 - vault 内のシンボリックリンクは辿らない。`.o2n/` と `~/.o2n/` は symlink / hardlink / TOCTOU 攻撃を防ぐ形で読み書き
